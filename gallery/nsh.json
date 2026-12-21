@@ -1,0 +1,22 @@
+{
+  "name": "OreUI-NSH Gallery",
+  "id": "dev.oreui.nsh.gallery",
+  "version": "0.1.0",
+  "appearance": "system",
+  "dependencies": {
+    "nsh-oreui": {
+      "path": ".."
+    }
+  },
+  "window": {
+    "title": "OreUI-NSH Component Gallery",
+    "defaultSize": {
+      "width": 1100,
+      "height": 760
+    },
+    "minSize": {
+      "width": 360,
+      "height": 540
+    }
+  }
+}

@@ -1,0 +1,542 @@
+//! `SegmentedControl` & `SegmentedControlItem`: Minecraft Bedrock OreUI segmented control.
+//!
+//! Features:
+//! - Full controlled (`value` + `on_change`) & uncontrolled (`default_value`) parent-child Context,
+//!   cascading `size` and `is_disabled` to items automatically.
+//! - Native WAI-ARIA roving focus (`Left`/`Right` Arrow Keys with RTL mirroring, `Home`/`End`)
+//!   via `nsh_base::tabs` + `nsh_base::tab`.
+//! - Shared `2px` black border seam, directional translucent 3D bevel, Hover darkening,
+//!   Pressed feedback, Focus highlight, and `ui_scale` scaling.
+
+use std::rc::Rc;
+
+use nsh_core::{element::is_desktop, geometry::Axis, prelude::*};
+
+use crate::{
+    foundation::{
+        BevelState, BevelStyle, Size,
+        motion::{DURATION_FOCUS_MS, DURATION_PRESS_MS},
+    },
+    theme::{OreVariant, theme},
+};
+
+/// Context shared from [`SegmentedControl`] to descendant [`SegmentedControlItem`]s.
+#[derive(Clone)]
+struct SegmentedControlContext {
+    active_value: Rc<dyn Fn() -> SharedString>,
+    size: Rc<dyn Fn() -> Size>,
+    is_disabled: Rc<dyn Fn() -> bool>,
+    on_select: Rc<dyn Fn(SharedString)>,
+}
+
+/// Pure Rust keyboard-first state machine for [`SegmentedControl`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SegmentedControlState {
+    /// Ordered segment option values.
+    pub options: Vec<String>,
+    /// Currently selected segment value.
+    pub selected: String,
+}
+
+impl SegmentedControlState {
+    /// Create a new segmented control state machine.
+    pub fn new(options: Vec<String>, selected: impl Into<String>) -> Self {
+        Self {
+            options,
+            selected: selected.into(),
+        }
+    }
+
+    /// Move selection left (`-1`) or right (`+1`) via Arrow Keys (wrapping).
+    pub fn step(&mut self, delta: isize) -> Option<&str> {
+        if self.options.is_empty() {
+            return None;
+        }
+        let idx = self
+            .options
+            .iter()
+            .position(|o| o == &self.selected)
+            .unwrap_or(0);
+        let next = (idx as isize + delta).rem_euclid(self.options.len() as isize) as usize;
+        self.selected = self.options[next].clone();
+        Some(self.selected.as_str())
+    }
+}
+
+/// Props for [`SegmentedControl`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct SegmentedControlProps {
+    /// Optional section title displayed above the segmented bar.
+    pub title: Prop<Option<SharedString>>,
+    /// Optional description displayed below the title and above the bar.
+    pub description: Prop<Option<SharedString>>,
+    /// Optional dynamic description for the currently active segment displayed below the bar.
+    pub active_description: Prop<Option<SharedString>>,
+    /// Controlled active segment value.
+    pub value: Prop<Option<SharedString>>,
+    /// Uncontrolled default active segment value.
+    #[prop(default)]
+    pub default_value: Prop<SharedString>,
+    /// Control size (`sm` | `md` | `lg`) cascaded to items.
+    #[prop(default = Size::Lg)]
+    pub size: Prop<Size>,
+    /// Optional maximum width in points (scaled by `ui_scale`).
+    pub max_width: Prop<Option<f32>>,
+    /// Disables all segments.
+    #[prop(default)]
+    pub is_disabled: Prop<bool>,
+    /// Accessible group label for screen readers.
+    pub accessibility_label: Prop<Option<SharedString>>,
+    /// [`SegmentedControlItem`] children.
+    pub children: Prop<Children>,
+}
+
+/// Events emitted by [`SegmentedControl`].
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum SegmentedControlEvent {
+    /// Emitted when the selected segment changes.
+    #[args(value)]
+    Change(SharedString),
+}
+
+/// Minecraft Bedrock OreUI segmented control container.
+#[component]
+pub fn SegmentedControl(
+    props: SegmentedControlProps,
+    cx: Scope<SegmentedControlEvent>,
+) -> impl IntoElement {
+    let t = theme();
+    let internal = signal(props.default_value.get());
+    let value_prop = props.value;
+    let size_prop = props.size;
+    let disabled_prop = props.is_disabled;
+    let title_prop = props.title;
+    let desc_prop = props.description;
+    let active_desc_prop = props.active_description;
+    let max_w_prop = props.max_width;
+    let scale = t.semantic.ui_scale;
+    let unit = t.semantic.unit;
+
+    provide_context(SegmentedControlContext {
+        active_value: Rc::new(move || value_prop.get().unwrap_or_else(|| internal.get())),
+        size: Rc::new(move || size_prop.get()),
+        is_disabled: Rc::new(move || disabled_prop.get()),
+        on_select: Rc::new(move |next: SharedString| {
+            internal.set(next.clone());
+            cx.emit(SegmentedControlEvent::Change(next));
+        }),
+    });
+
+    let primary_fg = t.semantic.text_primary;
+    let secondary_fg = t.semantic.text_secondary;
+    let body_size = t.semantic.font_size_body;
+    let sm_size = t.semantic.font_size_sm;
+
+    let mut bar = nsh_base::tabs()
+        .orientation(Axis::Horizontal)
+        .flex_row()
+        .items_end()
+        .w_full()
+        .pl(px(unit));
+    if let Some(lbl) = props.accessibility_label.get() {
+        bar = bar.accessibility_label(lbl);
+    }
+
+    view()
+        .flex_col()
+        .w_full()
+        .style_with(move |s| {
+            if let Some(mw) = max_w_prop.get() {
+                s.max_w(px(mw * scale))
+            } else {
+                s
+            }
+        })
+        .gap(px(t.semantic.space_step * 2.0))
+        .child(when(
+            move || title_prop.get().is_some(),
+            move || {
+                text(move || title_prop.get().unwrap_or_default())
+                    .text_color(primary_fg)
+                    .text_size(px(body_size))
+                    .line_height(px(20.0 * scale))
+                    .font_weight(FontWeight::BOLD)
+            },
+        ))
+        .child(when(
+            move || desc_prop.get().is_some(),
+            move || {
+                text(move || desc_prop.get().unwrap_or_default())
+                    .text_color(secondary_fg)
+                    .text_size(px(sm_size))
+                    .line_height(px(20.0 * scale))
+            },
+        ))
+        .child(bar.child(props.children))
+        .child(when(
+            move || active_desc_prop.get().is_some(),
+            move || {
+                text(move || active_desc_prop.get().unwrap_or_default())
+                    .text_color(secondary_fg)
+                    .text_size(px(sm_size))
+                    .line_height(px(20.0 * scale))
+            },
+        ))
+}
+
+/// Props for [`SegmentedControlItem`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct SegmentedControlItemProps {
+    /// Unique value identifying this segment.
+    pub value: Prop<SharedString>,
+    /// Optional explicit selected state (auto-derived from [`SegmentedControl`] context when omitted).
+    pub is_selected: Prop<Option<bool>>,
+    /// Disables this segment.
+    #[prop(default)]
+    pub is_disabled: Prop<bool>,
+    /// Optional size override (inherits from [`SegmentedControl`] when omitted).
+    pub size: Prop<Option<Size>>,
+    /// Segment label / content.
+    pub children: Prop<Children>,
+}
+
+/// Events emitted by [`SegmentedControlItem`].
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum SegmentedControlItemEvent {
+    /// Emitted when this segment is activated.
+    #[args(value)]
+    Select(SharedString),
+}
+
+/// Individual segment inside [`SegmentedControl`].
+#[component]
+pub fn SegmentedControlItem(
+    props: SegmentedControlItemProps,
+    cx: Scope<SegmentedControlItemEvent>,
+) -> impl IntoElement {
+    let t = theme();
+    let selected_prop = props.is_selected;
+    let item_disabled = props.is_disabled;
+    let size_override = props.size;
+    let value_prop = props.value;
+    let desktop = is_desktop();
+    let scale = t.semantic.ui_scale;
+    let unit = t.semantic.unit;
+    let space_step = t.semantic.space_step;
+
+    let seg_ctx = use_context::<SegmentedControlContext>();
+    let ctx_sel = seg_ctx.clone();
+    let ctx_dis = seg_ctx.clone();
+    let ctx_size = seg_ctx.clone();
+
+    let is_disabled = Rc::new(move || {
+        item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)())
+    });
+    let is_selected = Rc::new(move || {
+        if let Some(explicit) = selected_prop.get() {
+            explicit
+        } else if let Some(ref c) = ctx_sel {
+            (c.active_value)() == value_prop.get()
+        } else {
+            false
+        }
+    });
+    let resolved_size = Rc::new(move || {
+        size_override
+            .get()
+            .or_else(|| ctx_size.as_ref().map(|c| (c.size)()))
+            .unwrap_or(Size::Lg)
+    });
+
+    let hovered = signal(false);
+    let pressed = signal(false);
+    let focused = signal(false);
+
+    let s_rest = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Rest);
+    let s_hover = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Hover);
+    let s_selected = BevelStyle::for_variant(&t, OreVariant::Primary, BevelState::Pressed);
+    let s_disabled = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Disabled);
+
+    let d_ab = is_disabled.clone();
+    let s_ab = is_selected.clone();
+    let active_bevel = Rc::new(move || {
+        if d_ab() {
+            s_disabled
+        } else if s_ab() || pressed.get() {
+            s_selected
+        } else if hovered.get() {
+            s_hover
+        } else {
+            s_rest
+        }
+    });
+
+    let body_font = t.semantic.font_size_body;
+    let sm_font = t.semantic.font_size_sm;
+    let sz_px = resolved_size.clone();
+    let sz_py = resolved_size.clone();
+    let sz_font = resolved_size.clone();
+    let sz_minh = resolved_size;
+    let ab_lbl = active_bevel.clone();
+    let label = view()
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .w_full()
+        .px(move || px(sz_px().padding_x(space_step)))
+        .py(move || px(sz_py().padding_y(space_step)))
+        .children_each(props.children, move |child, _| {
+            if child.__is_string() {
+                let ab = ab_lbl.clone();
+                let sz = sz_font.clone();
+                text("")
+                    .text_color(move || ab().foreground)
+                    .text_size(move || px(sz().font_size(body_font, sm_font)))
+                    .child(child)
+                    .into_element()
+            } else {
+                child.into_element()
+            }
+        });
+
+    let focus_color = t.semantic.border_focus;
+    let ab1 = active_bevel.clone();
+    let ab2 = active_bevel.clone();
+    let ab3 = active_bevel.clone();
+    let ab4 = active_bevel.clone();
+    let ab5 = active_bevel.clone();
+    let ab6 = active_bevel.clone();
+    let ab7 = active_bevel.clone();
+    let ab8 = active_bevel.clone();
+    let ab9 = active_bevel.clone();
+    let ab10 = active_bevel.clone();
+    let ab11 = active_bevel.clone();
+    let ab12 = active_bevel.clone();
+    let ab13 = active_bevel;
+    let s_ind = is_selected.clone();
+    let d_ind = is_disabled.clone();
+
+    let face = view()
+        .relative()
+        .flex_1()
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .w_full()
+        .bg(move || ab1().fill)
+        .transition_colors()
+        .duration(DURATION_PRESS_MS)
+        .ease_out()
+        .child(label)
+        .child(
+            view()
+                .absolute()
+                .top(px(0.0))
+                .left(px(0.0))
+                .right(px(0.0))
+                .h(move || px(ab2().border_width))
+                .pointer_events(PointerEvents::None)
+                .bg(move || ab3().highlight_tl),
+        )
+        .child(
+            view()
+                .absolute()
+                .top(px(0.0))
+                .bottom(px(0.0))
+                .left(px(0.0))
+                .w(move || px(ab4().border_width))
+                .pointer_events(PointerEvents::None)
+                .bg(move || ab5().highlight_tl),
+        )
+        .child(
+            view()
+                .absolute()
+                .bottom(px(0.0))
+                .left(px(0.0))
+                .right(px(0.0))
+                .h(move || px(ab6().border_width))
+                .pointer_events(PointerEvents::None)
+                .bg(move || ab7().highlight_br),
+        )
+        .child(
+            view()
+                .absolute()
+                .top(px(0.0))
+                .bottom(px(0.0))
+                .right(px(0.0))
+                .w(move || px(ab8().border_width))
+                .pointer_events(PointerEvents::None)
+                .bg(move || ab9().highlight_br),
+        )
+        .child(when(
+            move || s_ind() && !d_ind(),
+            move || {
+                view()
+                    .absolute()
+                    .bottom(px(0.0))
+                    .w(relative(0.28))
+                    .h(px(unit))
+                    .bg(focus_color)
+            },
+        ));
+
+    let d_brd = is_disabled.clone();
+    let d_brd_lip = is_disabled.clone();
+    let s_ty = is_selected.clone();
+    let d_ty = is_disabled.clone();
+    let rest_ty = s_rest.translate_y;
+    let sel_ty = s_selected.translate_y;
+    let rest_lip = s_rest.lip_height;
+    let reduced = t.signals.reduced_motion;
+
+    let lip_base = view()
+        .absolute()
+        .bottom(px(0.0))
+        .left(px(0.0))
+        .right(px(0.0))
+        .h(px(rest_lip + unit))
+        .bg(move || ab10().shadow_lip)
+        .border_l(px(unit))
+        .border_r(px(unit))
+        .border_b(px(unit))
+        .border_color(move || {
+            if !d_brd_lip() && focused.get() {
+                focus_color
+            } else {
+                ab12().outer_border
+            }
+        })
+        .pointer_events(PointerEvents::None);
+
+    // No bottom border on `movable_cap`: `face` meets `shadow_lip` seamlessly at rest, and
+    // slides down `+rest_lip` onto `lip_base`'s single bottom border when selected/pressed.
+    let ab11_l = ab11.clone();
+    let ab11_r = ab11.clone();
+    let movable_cap = view()
+        .relative()
+        .flex_1()
+        .flex_col()
+        .w_full()
+        .border_t(move || px(ab11().border_width))
+        .border_l(move || px(ab11_l().border_width))
+        .border_r(move || px(ab11_r().border_width))
+        .border_b(px(0.0))
+        .border_color(move || {
+            if !d_brd() && focused.get() {
+                focus_color
+            } else {
+                ab13().outer_border
+            }
+        })
+        .transition_colors()
+        .duration(if reduced { 0.0 } else { DURATION_FOCUS_MS })
+        .ease_out()
+        .mb(px(rest_lip + unit))
+        .translate_y(move || {
+            px(if !d_ty() && (s_ty() || pressed.get()) {
+                sel_ty
+            } else {
+                rest_ty
+            })
+        })
+        .transition_transform()
+        .duration(if reduced { 0.0 } else { DURATION_PRESS_MS })
+        .ease_out()
+        .child(face);
+
+    let depressed = view()
+        .relative()
+        .flex_1()
+        .flex_col()
+        .w_full()
+        .child(lip_base)
+        .child(movable_cap);
+
+    let ctx_down = seg_ctx.clone();
+    let activate = move |ctx_opt: &Option<SegmentedControlContext>| {
+        let v = value_prop.get();
+        cx.emit(SegmentedControlItemEvent::Select(v.clone()));
+        if let Some(c) = ctx_opt {
+            (c.on_select)(v);
+        }
+    };
+    let activate_press = activate;
+
+    let d_z = is_disabled.clone();
+    let d_cur = is_disabled.clone();
+    let s_z = is_selected.clone();
+    let d_prop = is_disabled.clone();
+    let s_prop = is_selected.clone();
+    let d_enter = is_disabled.clone();
+    let d_down = is_disabled.clone();
+    let s_down = is_selected.clone();
+    let d_press = is_disabled.clone();
+    let s_press = is_selected;
+    let d_foc = is_disabled;
+
+    nsh_base::tab()
+        .flex_1()
+        .ml(px(-unit))
+        .cursor(move || {
+            if d_cur() {
+                Cursor::NotAllowed
+            } else {
+                Cursor::Pointer
+            }
+        })
+        .z_index(move || if !d_z() && focused.get() { 2 } else if s_z() { 0 } else { 1 })
+        .disabled(move || d_prop())
+        .selected(move || s_prop())
+        .on_mouse_enter(move |_: &MouseEvent| {
+            if !d_enter() {
+                hovered.set(true);
+            }
+        })
+        .on_mouse_leave(move |_: &MouseEvent| {
+            hovered.set(false);
+            pressed.set(false);
+        })
+        .on_mouse_move(move |e: &MouseEvent| {
+            pressed.set(!d_down() && e.pressed_button == Some(MouseButton::Left));
+        })
+        .on_mouse_up(move |e: &MouseEvent| {
+            pressed.set(false);
+            if e.button == Some(MouseButton::Left) && !d_press() && !s_down() {
+                activate(&ctx_down);
+            }
+        })
+        .on_press(move |_: &()| {
+            pressed.set(false);
+            if !s_press() {
+                activate_press(&seg_ctx);
+            }
+        })
+        .child(
+            view()
+                .flex_col()
+                .w_full()
+                .min_h(move || px(sz_minh().scaled_height(desktop, scale)))
+                .on_focus(move |_: &()| {
+                    if !d_foc() {
+                        focused.set(true);
+                    }
+                })
+                .on_blur(move |_: &()| focused.set(false))
+                .child(depressed),
+        )
+}
+
+/// Terminal (Cells) representation of [`SegmentedControl`].
+pub fn terminal_segmented_control_snapshot(options: &[&str], selected: &str) -> String {
+    options
+        .iter()
+        .map(|opt| {
+            if *opt == selected {
+                format!("[*{opt}*]")
+            } else {
+                format!("[ {opt} ]")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("│")
+}

@@ -1,0 +1,25 @@
+{
+  "name": "nsh-oreui",
+  "version": "0.1.0",
+  "description": "Minecraft Bedrock Ore UI design system & cross-platform component library for Native Shell (nsh 0.10)",
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts"
+    }
+  },
+  "peerDependencies": {
+    "nsh": "^0.10.0"
+  },
+  "keywords": [
+    "nsh",
+    "native-shell",
+    "oreui",
+    "minecraft",
+    "bedrock",
+    "ui",
+    "design-system",
+    "cross-platform"
+  ]
+}

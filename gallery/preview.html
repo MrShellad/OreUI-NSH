@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-scheme="light" data-contrast="normal" data-motion="normal" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OreUI-NSH Component Gallery — 1:1 OreUI Visual Spec</title>
+  <style>
+    /* =======================================================================
+       Exact katorlys/OreUI Design Tokens (matching src/theme/primitive.rs)
+       ======================================================================= */
+    :root {
+      --u: 2px; /* --ore-size-unit = 2px */
+      --ore-motion: 100ms;
+      --ore-font-scale: 1;
+      --ore-font-body: "Minecraft", "GNU Unifont", "Segoe UI", "Noto Sans", monospace, sans-serif;
+      --ore-font-display: "Minecraft Ten", "Minecraft", "Segoe UI Black", "Arial Black", sans-serif;
+      --ore-font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+
+      --green-30: #6cc349; --green-40: #52a535; --green-50: #3c8527; --green-60: #2a641c; --green-70: #1d4d13;
+      --red-10: #f46d6d; --red-30: #df5050; --red-50: #ca3636; --red-60: #c02d2d; --red-80: #ad1d1d;
+      --blue-10: #8cb3ff; --blue-20: #2e6be5; --blue-30: #1452cc;
+      --yellow-10: #ffe866;
+      --purple-10: #ac90f3; --purple-40: #8557f8; --purple-50: #7345e5; --purple-60: #5d2cc6; --purple-70: #4a1cac;
+      --legends-10: #c4f5fe; --legends-20: #bdf5ff; --legends-30: #acf2ff; --legends-40: #70dfff; --legends-50: #339bd6;
+      --dungeons-10: #ffd953; --dungeons-20: #ffb64c; --dungeons-30: #ffa41f; --dungeons-40: #ff791a; --dungeons-50: #de7523;
+      --gold-10: #ffe175; --gold-20: #ffd953; --gold-30: #ffc42b; --gold-40: #db9f21; --gold-50: #a47b2a;
+
+      --white: #ffffff;
+      --gray-10: #f4f6f9; --gray-20: #e6e8eb; --gray-30: #d0d1d4;
+      --gray-40: #b1b2b5; --gray-50: #8c8d90; --gray-60: #58585a;
+      --gray-70: #48494a; --gray-80: #313233; --gray-90: #242425;
+      --gray-100: #1e1e1f; --black: #000000;
+
+      /* Light canvas (matches OreUI showcase screenshot) */
+      --page-bg: #f4f4f4;
+      --surface-bg: #e6e8eb;
+      --surface-raised: #ffffff;
+      --text-primary: var(--gray-100);
+      --text-muted: var(--gray-60);
+      --border-color: var(--gray-100);
+      --focus-ring: var(--blue-20);
+      --input-bg: var(--gray-80);
+      --input-shadow: var(--gray-100);
+      --input-fg: var(--white);
+      --input-placeholder: var(--gray-40);
+      --progress-frame: var(--gray-100);
+      --progress-fill: var(--gray-100);
+      --spinner-color: var(--gray-100);
+    }
+
+    html[data-scheme="dark"] {
+      --page-bg: var(--gray-90);
+      --surface-bg: var(--gray-70);
+      --surface-raised: var(--gray-80);
+      --text-primary: var(--white);
+      --text-muted: var(--gray-30);
+      --border-color: var(--gray-100);
+      --focus-ring: var(--white);
+      --progress-frame: var(--white);
+      --progress-fill: var(--white);
+      --spinner-color: var(--white);
+    }
+
+    html[data-contrast="high"] {
+      --border-color: var(--black);
+      --focus-ring: var(--blue-30);
+    }
+    html[data-scheme="dark"][data-contrast="high"] {
+      --border-color: var(--white);
+      --focus-ring: var(--yellow-10);
+    }
+    html[data-motion="reduced"] { --ore-motion: 0ms; }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page-bg);
+      color: var(--text-primary);
+      font-family: var(--ore-font-body);
+      font-size: calc(14px * var(--ore-font-scale));
+      line-height: 1.3;
+      -webkit-font-smoothing: none;
+    }
+
+    /* Header & Tabs */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 20px;
+      background: var(--surface-bg);
+      border-bottom: var(--u) solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .top-bar-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .signal-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .ore-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 8px 20px 0;
+      background: var(--surface-bg);
+      border-bottom: var(--u) solid var(--border-color);
+    }
+    .ore-tab {
+      appearance: none;
+      border: var(--u) solid var(--border-color);
+      border-bottom: none;
+      background: var(--gray-30);
+      color: var(--gray-100);
+      padding: 7px 16px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ore-tab[aria-selected="true"] {
+      background: var(--green-50);
+      color: var(--white);
+      box-shadow: inset 0 4px 0 rgba(255,255,255,0.28);
+    }
+
+    .shell { max-width: 1180px; margin: 0 auto; padding: 28px 24px 48px; }
+    .hidden { display: none !important; }
+
+    /* =======================================================================
+       MINECRAFT BEDROCK 3D DEPRESSED TABS + PLAY BUTTON ROW
+       ======================================================================= */
+    .bedrock-stage {
+      background: linear-gradient(135deg, #1b2130 0%, #262936 60%, #1d2028 100%);
+      border: var(--u) solid var(--border-color);
+      padding: 20px;
+      margin-bottom: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .bedrock-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: end;
+      gap: 0;
+    }
+    .bedrock-tab {
+      position: relative;
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      height: 52px;
+      padding: 0 16px 4px;
+      color: var(--white);
+      font-family: var(--ore-font-body);
+      font-size: calc(15px * var(--ore-font-scale));
+      font-weight: 500;
+      background-color: var(--gray-70);
+      border: var(--u) solid var(--gray-100);
+      margin-left: calc(var(--u) * -1);
+      cursor: pointer;
+      user-select: none;
+      box-shadow:
+        inset 0 calc(var(--u) * -2) 0 0 var(--gray-80),
+        inset 0 var(--u) 0 0 color-mix(in srgb, var(--gray-70), #fff 20%),
+        inset var(--u) 0 0 0 color-mix(in srgb, var(--gray-70), #fff 18%),
+        inset calc(var(--u) * -1) 0 0 0 color-mix(in srgb, var(--gray-70), #fff 14%),
+        inset 0 calc(var(--u) * -3) 0 0 color-mix(in srgb, var(--gray-70), #fff 12%);
+    }
+    .bedrock-tab:first-child { margin-left: 0; }
+    .bedrock-tab:hover:not([aria-selected="true"]) {
+      background-color: var(--gray-60);
+    }
+    .bedrock-tab[aria-selected="true"] {
+      height: 48px;
+      padding-bottom: 0;
+      background-color: var(--gray-80);
+      box-shadow:
+        inset 0 var(--u) 0 0 color-mix(in srgb, var(--gray-80), #fff 14%),
+        inset var(--u) 0 0 0 color-mix(in srgb, var(--gray-80), #fff 12%),
+        inset calc(var(--u) * -1) 0 0 0 color-mix(in srgb, var(--gray-80), #fff 12%),
+        inset 0 calc(var(--u) * -1) 0 0 color-mix(in srgb, var(--gray-80), #fff 10%);
+      z-index: 2;
+    }
+    .bedrock-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 22%;
+      height: var(--u);
+      background: var(--white);
+    }
+    .bedrock-actions {
+      display: grid;
+      grid-template-columns: 52px 1fr 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+    /* Bedrock SegmentedControl (Raised Secondary gray vs Depressed Primary green + 2px white bottom bar) */
+    .bedrock-segmented-label {
+      color: var(--white);
+      font-size: calc(14px * var(--ore-font-scale));
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .bedrock-segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: end;
+      gap: 0;
+    }
+    .bedrock-seg-item {
+      position: relative;
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 52px;
+      padding: 0 16px 4px;
+      font-family: var(--ore-font-body);
+      font-size: calc(15px * var(--ore-font-scale));
+      font-weight: 500;
+      color: var(--gray-100);
+      background-color: var(--gray-30);
+      border: var(--u) solid var(--gray-100);
+      margin-left: calc(var(--u) * -1);
+      cursor: pointer;
+      user-select: none;
+      box-shadow:
+        inset 0 calc(var(--u) * -2) 0 0 var(--gray-60),
+        inset 0 var(--u) 0 0 color-mix(in srgb, var(--gray-30), #fff 50%),
+        inset var(--u) 0 0 0 color-mix(in srgb, var(--gray-30), #fff 45%),
+        inset calc(var(--u) * -1) 0 0 0 color-mix(in srgb, var(--gray-30), #fff 40%),
+        inset 0 calc(var(--u) * -3) 0 0 color-mix(in srgb, var(--gray-30), #fff 40%);
+    }
+    .bedrock-seg-item:first-child { margin-left: 0; }
+    .bedrock-seg-item:hover:not([aria-selected="true"]) {
+      background-color: var(--gray-10);
+    }
+    .bedrock-seg-item[aria-selected="true"] {
+      height: 48px;
+      padding-bottom: 0;
+      color: var(--white);
+      background-color: var(--green-50);
+      box-shadow:
+        inset 0 var(--u) 0 0 color-mix(in srgb, var(--green-50), #fff 20%),
+        inset var(--u) 0 0 0 color-mix(in srgb, var(--green-50), #fff 18%),
+        inset calc(var(--u) * -1) 0 0 0 color-mix(in srgb, var(--green-50), #fff 18%),
+        inset 0 calc(var(--u) * -1) 0 0 color-mix(in srgb, var(--green-50), #fff 16%);
+      z-index: 2;
+    }
+    .bedrock-seg-item[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 28%;
+      height: var(--u);
+      background: var(--white);
+    }
+    .ore-btn.bedrock-text {
+      font-family: var(--ore-font-body);
+      font-weight: 500;
+      font-size: calc(15px * var(--ore-font-scale));
+      text-transform: none;
+      letter-spacing: 0.01em;
+      text-shadow: none;
+      min-height: 48px;
+      gap: 10px;
+    }
+    .ore-btn.neutral {
+      --btn-bg: var(--gray-70);
+      --btn-bg-hover: var(--gray-60);
+      --btn-bg-press: var(--gray-80);
+      --btn-hi: color-mix(in srgb, var(--gray-70), #fff 20%);
+      --btn-hi-hover: color-mix(in srgb, var(--gray-60), #fff 20%);
+      --btn-hi-press: color-mix(in srgb, var(--gray-80), #fff 15%);
+      --btn-sh: var(--gray-80);
+      --btn-fg: var(--white);
+      padding-inline: 0;
+    }
+
+    /* =======================================================================
+       PROTOTYPE 3-COLUMN SHOWCASE GRID (Matches Reference Screenshot 1:1)
+       ======================================================================= */
+    .showcase-3col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(270px, 1fr));
+      gap: 36px;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .showcase-3col { grid-template-columns: 1fr; }
+    }
+    .col-stack { display: flex; flex-direction: column; gap: 16px; }
+
+    /* =======================================================================
+       1. EXACT OREUI BUTTON (from katorlys/OreUI button.css)
+       Outer 2px border wraps around inner 2px highlight AND 4px bottom shadow lip!
+       On press, face shifts down 4px and lip collapses INSIDE the same box height.
+       ======================================================================= */
+    .ore-btn {
+      --btn-bg: var(--green-50);
+      --btn-bg-hover: var(--green-40);
+      --btn-bg-press: var(--green-60);
+      --btn-hi: color-mix(in srgb, var(--green-50), #fff 20%);
+      --btn-hi-hover: color-mix(in srgb, var(--green-40), #fff 20%);
+      --btn-hi-press: color-mix(in srgb, var(--green-60), #fff 10%);
+      --btn-sh: var(--green-70);
+      --btn-fg: var(--white);
+      --btn-bd: var(--border-color);
+      --face-offset: 0px;
+
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      appearance: none;
+      border: var(--u) solid var(--btn-bd);
+      border-radius: 0;
+      width: 100%;
+      min-height: calc(var(--u) * 22); /* 44px */
+      padding: var(--u) calc(var(--u) * 8) calc(var(--u) * 3);
+      color: var(--btn-fg);
+      background-color: var(--btn-bg);
+      box-shadow:
+        /* 1. Bottom 4px 3D shadow lip flush against bottom border (zero zoom seam) */
+        inset 0 calc(var(--u) * -2) 0 0 var(--btn-sh),
+        /* 2. Inner 2px specular highlight on top, left, right, and above shadow lip */
+        inset 0 var(--u) 0 0 var(--btn-hi),
+        inset var(--u) 0 0 0 var(--btn-hi),
+        inset calc(var(--u) * -1) 0 0 0 var(--btn-hi),
+        inset 0 calc(var(--u) * -3) 0 0 var(--btn-hi);
+      font-family: var(--ore-font-display);
+      font-size: calc(var(--u) * 7.5 * var(--ore-font-scale));
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-shadow: 0 var(--u) 0 rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+      user-select: none;
+    }
+    .ore-btn:hover:not(:disabled) {
+      --btn-bg: var(--btn-bg-hover);
+      --btn-hi: var(--btn-hi-hover);
+    }
+    .ore-btn:active:not(:disabled) {
+      --btn-bg: var(--btn-bg-press);
+      --btn-hi: var(--btn-hi-press);
+      padding-top: calc(var(--u) * 2);
+      padding-bottom: calc(var(--u) * 2);
+      transform: translateY(var(--u));
+      box-shadow: inset 0 0 0 var(--u) var(--btn-hi);
+    }
+    html[data-motion="reduced"] .ore-btn:active:not(:disabled) { transform: none; }
+    .ore-btn:focus-visible { outline: var(--u) solid var(--focus-ring); outline-offset: var(--u); }
+    .ore-btn.auto { width: auto; min-height: 32px; padding-inline: 12px; font-size: 12px; }
+
+    /* Secondary Button (body font, no uppercase, dark fg) */
+    .ore-btn.secondary {
+      --btn-bg: var(--gray-30);
+      --btn-bg-hover: var(--gray-10);
+      --btn-bg-press: var(--gray-40);
+      --btn-hi: color-mix(in srgb, var(--gray-30), #fff 40%);
+      --btn-hi-hover: color-mix(in srgb, var(--gray-10), #fff 80%);
+      --btn-hi-press: color-mix(in srgb, var(--gray-40), #fff 20%);
+      --btn-sh: var(--gray-60);
+      --btn-fg: var(--gray-100);
+      font-family: var(--ore-font-body);
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+      text-shadow: none;
+    }
+    .ore-btn.dungeons {
+      --btn-bg: var(--dungeons-30); --btn-bg-hover: var(--dungeons-20); --btn-bg-press: var(--dungeons-40);
+      --btn-hi: var(--dungeons-10); --btn-hi-hover: var(--dungeons-10); --btn-hi-press: var(--dungeons-20);
+      --btn-sh: var(--dungeons-50); --btn-fg: var(--gray-100);
+      text-shadow: 0 var(--u) 0 rgba(255, 255, 255, 0.35);
+    }
+    .ore-btn.legends {
+      --btn-bg: var(--legends-30); --btn-bg-hover: var(--legends-20); --btn-bg-press: var(--legends-40);
+      --btn-hi: var(--legends-10); --btn-hi-hover: var(--legends-10); --btn-hi-press: var(--legends-20);
+      --btn-sh: var(--legends-50); --btn-fg: var(--gray-100);
+      text-shadow: 0 var(--u) 0 rgba(255, 255, 255, 0.45);
+    }
+    .ore-btn.danger {
+      --btn-bg: var(--red-50); --btn-bg-hover: var(--red-10); --btn-bg-press: var(--red-60);
+      --btn-hi: color-mix(in srgb, var(--red-50), #fff 15%); --btn-hi-hover: color-mix(in srgb, var(--red-10), #fff 25%); --btn-sh: var(--red-80); --btn-fg: var(--white);
+    }
+    .ore-btn.is-hovered { --btn-bg: var(--btn-bg-hover); --btn-hi: var(--btn-hi-hover); }
+    .ore-btn.is-focused { outline: var(--u) solid var(--white); outline-offset: var(--u); }
+    .ore-btn.is-pressed {
+      --btn-bg: var(--btn-bg-press);
+      --btn-hi: var(--btn-hi-press);
+      padding-top: calc(var(--u) * 2);
+      padding-bottom: calc(var(--u) * 2);
+      box-shadow: inset 0 0 0 var(--u) var(--btn-hi);
+    }
+    .ore-btn.is-disabled, .ore-btn:disabled {
+      --btn-bg: var(--gray-30);
+      --btn-hi: color-mix(in srgb, var(--gray-30), #fff 25%);
+      --btn-bd: var(--gray-50);
+      --btn-fg: var(--gray-70);
+      box-shadow: inset 0 0 0 var(--u) var(--btn-hi);
+      text-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* 5-State Design Spec Matrix */
+    .state-matrix-board {
+      background: var(--gray-80);
+      color: var(--white);
+      border: var(--u) solid var(--gray-100);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    .state-matrix-section { display: flex; flex-direction: column; gap: 12px; }
+    .state-matrix-title { font-weight: 700; font-size: 16px; color: var(--gray-20); border-bottom: var(--u) solid var(--gray-70); padding-bottom: 6px; }
+    .state-row {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      align-items: center;
+      gap: 20px;
+    }
+    .state-label { text-align: right; color: var(--gray-20); font-size: 14px; }
+    .slider-card-row {
+      background: var(--gray-70);
+      padding: 10px 16px 12px;
+      border: 1px solid var(--gray-60);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slider-card-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--white); }
+    .slider-card-row.disabled .slider-card-head { color: var(--gray-30); }
+    .slider-card-row.disabled .ore-slider-track { border-color: var(--gray-50); background: var(--gray-30); }
+    .slider-card-row.disabled .ore-slider-fill { background: var(--gray-30); box-shadow: none; }
+    .slider-card-row.disabled .ore-slider-thumb { border-color: var(--gray-50); background: var(--gray-30); }
+    .slider-card-row.focused .ore-slider-thumb { outline: var(--u) solid var(--white); outline-offset: var(--u); }
+
+    /* Switch 5x2 State Matrix */
+    .switch-matrix-grid {
+      display: grid;
+      grid-template-columns: 70px repeat(5, 1fr);
+      gap: 12px;
+      align-items: center;
+      text-align: center;
+    }
+    .switch-cell {
+      background: var(--gray-70);
+      border-top: var(--u) solid var(--gray-60);
+      padding: 14px 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .ore-switch.is-hovered .ore-switch-thumb {
+      background-color: var(--gray-10);
+      box-shadow:
+        inset 0 calc(var(--u) * -2) 0 0 var(--gray-60),
+        inset 0 var(--u) 0 0 var(--white),
+        inset var(--u) 0 0 0 var(--white),
+        inset calc(var(--u) * -1) 0 0 0 var(--white),
+        inset 0 calc(var(--u) * -3) 0 0 var(--white);
+    }
+    .ore-switch.is-focused .ore-switch-thumb {
+      outline: var(--u) solid var(--white);
+      outline-offset: var(--u);
+    }
+    .ore-switch.is-pressed .ore-switch-thumb {
+      background-color: var(--gray-40);
+      box-shadow:
+        inset 0 calc(var(--u) * -2) 0 0 var(--gray-60),
+        inset 0 var(--u) 0 0 color-mix(in srgb, var(--gray-40), #fff 30%),
+        inset var(--u) 0 0 0 color-mix(in srgb, var(--gray-40), #fff 25%),
+        inset calc(var(--u) * -1) 0 0 0 color-mix(in srgb, var(--gray-40), #fff 25%),
+        inset 0 calc(var(--u) * -3) 0 0 color-mix(in srgb, var(--gray-40), #fff 25%);
+    }
+    .ore-switch.is-disabled .ore-switch-track {
+      background: var(--gray-30);
+      border-color: var(--gray-50);
+      box-shadow: inset 0 0 0 var(--u) color-mix(in srgb, var(--gray-30), #fff 25%);
+    }
+    .ore-switch.is-disabled .ore-switch-i { background: var(--gray-70); }
+    .ore-switch.is-disabled .ore-switch-o { color: var(--gray-70); }
+    .ore-switch.is-disabled .ore-switch-thumb {
+      border-color: var(--gray-50);
+      background-color: var(--gray-30);
+      box-shadow:
+        inset 0 calc(var(--u) * -2) 0 0 var(--gray-40),
+        inset 0 var(--u) 0 0 color-mix(in srgb, var(--gray-30), #fff 35%);
+    }
+
+    /* TextField 5-State Matrix */
+    .tf-card-row {
+      background: var(--gray-70);
+      border-top: var(--u) solid var(--gray-60);
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tf-card-row .ore-field-label { color: var(--white); font-size: 13px; }
+    .tf-card-row .ore-field-desc { color: var(--gray-30); font-size: 12px; }
+    .tf-card-row.focused .ore-field-input { outline: var(--u) solid var(--white); outline-offset: var(--u); }
+    .tf-card-row.disabled .ore-field-label,
+    .tf-card-row.disabled .ore-field-desc { color: var(--gray-30); }
+    .tf-card-row.disabled .ore-field-input {
+      background: var(--gray-30);
+      border-color: var(--gray-50);
+      box-shadow: inset 0 4px 0 var(--gray-40);
+      color: var(--gray-70);
+      cursor: not-allowed;
+    }
+
+    /* SegmentedControl Setting Card (Title + Description + Bar + Active Description) */
+    .seg-setting-card {
+      background: var(--gray-70);
+      border-top: var(--u) solid var(--gray-60);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .seg-setting-title { color: var(--white); font-size: 16px; font-weight: 700; }
+    .seg-setting-desc { color: var(--gray-20); font-size: 13px; }
+
+    /* MC Bedrock 3D Scrollbar (4px narrow track + 16px 3D beveled white/gray thumb) */
+    .bedrock-scrollbar-demo {
+      display: flex;
+      align-items: stretch;
+      gap: 16px;
+      background: var(--gray-70);
+      border: var(--u) solid var(--gray-100);
+      padding: 12px;
+      height: 180px;
+    }
+    .bedrock-scroll-content {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 10px;
+      color: var(--gray-20);
+      font-size: 13px;
+      line-height: 1.7;
+      scrollbar-width: none;
+    }
+    .bedrock-scroll-content::-webkit-scrollbar { display: none; }
+    .bedrock-scrollbar-rail {
+      position: relative;
+      width: 16px;
+      display: flex;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .bedrock-scrollbar-track {
+      width: 4px;
+      height: 100%;
+      background: var(--gray-60);
+    }
+    .bedrock-scrollbar-thumb {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 16px;
+      height: 108px;
+      border: var(--u) solid var(--black);
+      background-color: var(--gray-20);
+      box-shadow:
+        inset 0 calc(var(--u) * -2) 0 0 var(--gray-60),
+        inset 0 var(--u) 0 0 var(--white),
+        inset var(--u) 0 0 0 var(--white),
+        inset calc(var(--u) * -1) 0 0 0 var(--white),
+        inset 0 calc(var(--u) * -3) 0 0 var(--white),
+        0 2px 0 rgba(0, 0, 0, 0.25);
+      cursor: grab;
+    }
+    .ore-btn.realms {
+      --btn-bg: var(--purple-50); --btn-bg-hover: var(--purple-40); --btn-bg-press: var(--purple-60);
+      --btn-hi: var(--purple-40); --btn-sh: var(--purple-70); --btn-fg: var(--white);
+    }
+
+    /* =======================================================================
+       2. EXACT OREUI SELECT & DARK DROPDOWN MENU (from katorlys/OreUI dropdown.css)
+       ======================================================================= */
+    .ore-select-wrap { position: relative; }
+    .ore-select-btn {
+      justify-content: space-between;
+      padding-inline: 14px;
+    }
+    .ore-dropdown-list {
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      z-index: 25;
+      padding: var(--u);
+      background: var(--gray-80);
+      border: var(--u) solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+    }
+    .ore-dropdown-item {
+      appearance: none;
+      border: var(--u) solid transparent;
+      background: var(--gray-80);
+      color: var(--white);
+      min-height: 36px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: start;
+      font: inherit;
+      cursor: pointer;
+    }
+    .ore-dropdown-item:hover,
+    .ore-dropdown-item:focus-visible {
+      border-color: color-mix(in srgb, var(--gray-70), var(--white) 20%);
+      background: var(--gray-80);
+      outline: none;
+    }
+    .ore-dropdown-item .ore-check-icon { visibility: hidden; }
+    .ore-dropdown-item.active .ore-check-icon { visibility: visible; }
+
+    /* =======================================================================
+       3. EXACT OREUI SLIDER (Continuous Green + Segmented Gold + 3D Square Thumb)
+       ======================================================================= */
+    .ore-slider-box {
+      position: relative;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .ore-slider-track {
+      position: relative;
+      width: 100%;
+      height: 10px;
+      background: var(--gray-50);
+      border: var(--u) solid var(--border-color);
+      overflow: hidden;
+    }
+    .ore-slider-fill {
+      height: 100%;
+      background: var(--green-50);
+      box-shadow: inset 0 2px 0 color-mix(in srgb, var(--green-50), #fff 20%);
+    }
+    .ore-slider-box.segmented .ore-slider-fill {
+      background: var(--gold-30);
+      box-shadow: inset 0 2px 0 var(--gold-10);
+    }
+    .ore-slider-ticks {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      pointer-events: none;
+    }
+    .ore-slider-ticks span { border-right: var(--u) solid var(--border-color); }
+    .ore-slider-ticks span:last-child { border-right: none; }
+    .ore-slider-thumb {
+      position: absolute;
+      top: 0;
+      width: 24px;
+      height: 28px;
+      transform: translateX(-50%);
+      border: var(--u) solid var(--border-color);
+      background:
+        linear-gradient(var(--gray-60), var(--gray-60)) center bottom / 100% 4px no-repeat,
+        linear-gradient(color-mix(in srgb, var(--gray-30), #fff 45%), color-mix(in srgb, var(--gray-30), #fff 45%)) center top / 100% 2px no-repeat,
+        var(--gray-30);
+      pointer-events: none;
+    }
+    .ore-slider-native {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* =======================================================================
+       4. EXACT OREUI PROGRESS BAR (Bordered + 2px inner gap + centered %)
+       ======================================================================= */
+    .ore-progress-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .ore-progress-track {
+      width: 100%;
+      height: 16px;
+      border: var(--u) solid var(--progress-frame);
+      padding: var(--u);
+      background: transparent;
+    }
+    .ore-progress-fill {
+      height: 100%;
+      background: var(--progress-fill);
+    }
+    .ore-progress-label { font-size: 12px; color: var(--text-primary); }
+
+    /* =======================================================================
+       5. EXACT OREUI CHECKBOX (2px border + inner bevel + pixel diagonal check)
+       ======================================================================= */
+    .ore-check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .ore-checkbox {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: var(--u) solid var(--border-color);
+      background: var(--gray-50);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.2), inset 0 -2px 0 rgba(0,0,0,0.25);
+    }
+    .ore-checkbox.checked {
+      background: var(--green-50);
+      box-shadow: inset 0 2px 0 color-mix(in srgb, var(--green-50), #fff 20%), inset 0 -2px 0 var(--green-70);
+    }
+
+    /* =======================================================================
+       6. EXACT OREUI SWITCH (Bottom-aligned! Thumb stands 4px taller ONLY at top,
+          4-sided inner specular highlights on both track & thumb, pixel I & O)
+       ======================================================================= */
+    .ore-switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .ore-switch {
+      position: relative;
+      width: 56px;
+      height: 30px;
+      display: inline-flex;
+      align-items: flex-end;
+    }
+    .ore-switch-track {
+      width: 56px;
+      height: 26px;
+      background: var(--gray-50);
+      border: var(--u) solid var(--border-color);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      justify-items: center;
+      box-shadow: inset 0 0 0 var(--u) color-mix(in srgb, var(--gray-50), #fff 18%);
+    }
+    .ore-switch.on .ore-switch-track {
+      background: var(--green-50);
+      box-shadow: inset 0 0 0 var(--u) color-mix(in srgb, var(--green-50), #fff 20%);
+    }
+    .ore-switch-i {
+      width: 2px;
+      height: 10px;
+      background: var(--white);
+      display: block;
+    }
+    .ore-switch-o {
+      width: 10px;
+      height: 10px;
+      display: block;
+      color: var(--gray-100);
+    }
+    .ore-switch-thumb {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 30px;
+      height: 30px;
+      border: var(--u) solid var(--border-color);
+      background-color: var(--gray-30);
+      box-shadow:
+        inset 0 calc(var(--u) * -2) 0 0 var(--gray-60),
+        inset 0 var(--u) 0 0 color-mix(in srgb, var(--gray-30), #fff 55%),
+        inset var(--u) 0 0 0 color-mix(in srgb, var(--gray-30), #fff 50%),
+        inset calc(var(--u) * -1) 0 0 0 color-mix(in srgb, var(--gray-30), #fff 45%),
+        inset 0 calc(var(--u) * -3) 0 0 color-mix(in srgb, var(--gray-30), #fff 45%);
+      transition: transform var(--ore-motion) ease;
+    }
+    .ore-switch.on .ore-switch-thumb { transform: translateX(26px); }
+
+    /* =======================================================================
+       7. EXACT OREUI DIAMOND RADIO (45° rotated pixel diamond ◆!)
+       ======================================================================= */
+    .radio-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 20px;
+    }
+    .ore-radio-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .ore-radio-row.disabled { cursor: not-allowed; opacity: 0.65; }
+    .ore-radio-diamond {
+      width: 18px;
+      height: 18px;
+      margin: 3px;
+      transform: rotate(45deg);
+      border: var(--u) solid var(--border-color);
+      background: var(--gray-50);
+      box-shadow: inset 2px 2px 0 rgba(255,255,255,0.22);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .ore-radio-diamond.checked.green { background: var(--green-50); }
+    .ore-radio-diamond.checked.purple { background: var(--purple-50); }
+    .ore-radio-diamond.disabled { background: var(--gray-30); border-color: var(--gray-50); }
+    .ore-radio-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--white);
+      display: none;
+    }
+    .ore-radio-diamond.checked .ore-radio-dot { display: block; }
+
+    /* =======================================================================
+       8. EXACT OREUI PIXEL SPINNER (Chunky 8-bit C-arc)
+       ======================================================================= */
+    .ore-pixel-spinner {
+      width: 44px;
+      height: 44px;
+      color: var(--spinner-color);
+      animation: ore-spin 800ms steps(8) infinite;
+    }
+    html[data-motion="reduced"] .ore-pixel-spinner { animation: none; }
+    @keyframes ore-spin { to { transform: rotate(360deg); } }
+
+    /* =======================================================================
+       9. EXACT OREUI TEXTFIELD (Label above, dark sunken box w/ 4px top shadow,
+          description & red error below)
+       ======================================================================= */
+    .ore-field { display: flex; flex-direction: column; gap: 4px; }
+    .ore-field-label { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+    .ore-field-input {
+      width: 100%;
+      height: 44px;
+      padding: 8px 10px 4px;
+      font: inherit;
+      color: var(--input-fg);
+      background: var(--input-bg);
+      border: var(--u) solid var(--border-color);
+      box-shadow: inset 0 4px 0 var(--input-shadow);
+      outline: none;
+    }
+    .ore-field-input::placeholder { color: var(--input-placeholder); }
+    .ore-field-input:focus { outline: var(--u) solid var(--focus-ring); outline-offset: 1px; }
+    .ore-field.error .ore-field-input {
+      border-color: var(--red-50);
+      box-shadow: inset 0 4px 0 var(--red-50);
+    }
+    .ore-field-desc { font-size: 12px; color: var(--text-muted); }
+    .ore-field-err { font-size: 12px; color: var(--red-50); }
+
+    /* =======================================================================
+       10. EXACT OREUI TINT TAGS (Flat borderless compact tint pills!)
+       ======================================================================= */
+    .tag-row { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+    .ore-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 20px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .ore-tag.primary { background: var(--green-30); color: var(--gray-100); }
+    .ore-tag.informative { background: var(--blue-10); color: var(--gray-100); }
+    .ore-tag.notice { background: var(--yellow-10); color: var(--gray-100); }
+    .ore-tag.neutral { background: var(--gray-100); color: var(--white); }
+    .ore-tag.realms { background: var(--purple-10); color: var(--gray-100); }
+
+    /* Secondary Panels (Overlays, Data & Terminal) */
+    .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .ore-card {
+      background: var(--surface-raised);
+      border: var(--u) solid var(--border-color);
+    }
+    .ore-card-head {
+      padding: 10px 14px;
+      font-weight: 700;
+      border-bottom: var(--u) solid var(--border-color);
+      background: var(--surface-bg);
+    }
+    .ore-card-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    table.ore-table { width: 100%; border-collapse: collapse; border: var(--u) solid var(--border-color); }
+    .ore-table th, .ore-table td { padding: 8px 10px; border: var(--u) solid var(--border-color); text-align: start; }
+    .ore-table th { background: var(--surface-bg); }
+    .ore-scrim {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .ore-scrim.open { display: flex; }
+    .ore-dialog { width: min(420px, 92vw); background: var(--surface-bg); border: var(--u) solid var(--border-color); }
+    pre.terminal-box {
+      margin: 0; padding: 16px; background: #141517; color: #e6e8eb;
+      font-family: var(--ore-font-mono); font-size: 13px; line-height: 1.45;
+      border: var(--u) solid var(--border-color); overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-bar-title">
+      <span>OreUI-NSH Gallery</span>
+      <span class="ore-tag primary">1:1 OreUI Spec</span>
+      <span class="ore-tag realms">28 Components</span>
+    </div>
+    <div class="signal-bar">
+      <button class="ore-btn secondary auto" id="btn-scheme">Scheme: Light</button>
+      <button class="ore-btn secondary auto" id="btn-contrast">Contrast: Normal</button>
+      <button class="ore-btn secondary auto" id="btn-motion">Motion: Normal</button>
+      <button class="ore-btn secondary auto" id="btn-dir">Dir: LTR</button>
+    </div>
+  </header>
+
+  <nav class="ore-tabs" role="tablist">
+    <button class="ore-tab" role="tab" aria-selected="true" data-tab="showcase">OreUI 原型对照 (Core)</button>
+    <button class="ore-tab" role="tab" aria-selected="false" data-tab="states">5 状态规范矩阵 (States)</button>
+    <button class="ore-tab" role="tab" aria-selected="false" data-tab="overlays">Overlays & Data</button>
+    <button class="ore-tab" role="tab" aria-selected="false" data-tab="terminal">Terminal (Cells)</button>
+  </nav>
+
+  <main class="shell">
+    <!-- TAB 1: 1:1 Prototype Match Showcase -->
+    <section id="panel-showcase">
+      <!-- Minecraft Bedrock Play Screen Header: 3D Depressed Tabs + Action Bar -->
+      <div class="bedrock-stage">
+        <div class="bedrock-tabs" role="tablist" aria-label="Bedrock Worlds Navigation">
+          <button class="bedrock-tab" role="tab" aria-selected="true" data-btab="worlds">
+            <svg width="22" height="22" viewBox="0 0 11 11" shape-rendering="crispEdges">
+              <rect width="11" height="11" fill="#1e1e1f"/>
+              <rect x="1" y="1" width="9" height="6" fill="#70b5ff"/>
+              <rect x="2" y="2" width="3" height="2" fill="#ffffff"/>
+              <rect x="7" y="4" width="3" height="2" fill="#52a535"/>
+              <rect x="1" y="7" width="9" height="3" fill="#3c8527"/>
+              <rect x="1" y="8" width="4" height="2" fill="#2e6be5"/>
+            </svg>
+            <span>世界 (1)</span>
+          </button>
+          <button class="bedrock-tab" role="tab" aria-selected="false" data-btab="realms">
+            <svg width="22" height="22" viewBox="0 0 11 11" shape-rendering="crispEdges">
+              <rect width="11" height="11" fill="#1e1e1f"/>
+              <rect x="1" y="1" width="9" height="9" fill="#4a1cac"/>
+              <rect x="2" y="2" width="7" height="7" fill="#7345e5"/>
+              <rect x="4" y="4" width="3" height="3" fill="#ac90f3"/>
+            </svg>
+            <span>Realms</span>
+          </button>
+          <button class="bedrock-tab" role="tab" aria-selected="false" data-btab="servers">
+            <svg width="22" height="22" viewBox="0 0 11 11" shape-rendering="crispEdges">
+              <rect width="11" height="11" fill="#1e1e1f"/>
+              <rect x="2" y="1" width="7" height="9" fill="#339bd6"/>
+              <rect x="1" y="2" width="9" height="7" fill="#339bd6"/>
+              <rect x="2" y="2" width="4" height="3" fill="#6cc349"/>
+              <rect x="6" y="5" width="3" height="4" fill="#52a535"/>
+            </svg>
+            <span>服务器</span>
+          </button>
+        </div>
+
+        <div class="bedrock-actions">
+          <button class="ore-btn neutral bedrock-text" aria-label="列表视图">
+            <svg width="18" height="14" viewBox="0 0 18 14" shape-rendering="crispEdges">
+              <rect x="0" y="0" width="2" height="2" fill="currentColor"/>
+              <rect x="4" y="0" width="14" height="2" fill="currentColor"/>
+              <rect x="0" y="6" width="2" height="2" fill="currentColor"/>
+              <rect x="4" y="6" width="14" height="2" fill="currentColor"/>
+              <rect x="0" y="12" width="2" height="2" fill="currentColor"/>
+              <rect x="4" y="12" width="14" height="2" fill="currentColor"/>
+            </svg>
+          </button>
+          <button class="ore-btn bedrock-text">创建新世界</button>
+          <button class="ore-btn secondary bedrock-text">
+            <svg width="18" height="18" viewBox="0 0 18 18" shape-rendering="crispEdges">
+              <rect x="8" y="1" width="2" height="10" fill="currentColor"/>
+              <rect x="6" y="8" width="2" height="2" fill="currentColor"/>
+              <rect x="10" y="8" width="2" height="2" fill="currentColor"/>
+              <rect x="1" y="7" width="2" height="9" fill="currentColor"/>
+              <rect x="15" y="7" width="2" height="9" fill="currentColor"/>
+              <rect x="1" y="15" width="16" height="2" fill="currentColor"/>
+              <rect x="3" y="7" width="3" height="2" fill="currentColor"/>
+              <rect x="12" y="7" width="3" height="2" fill="currentColor"/>
+            </svg>
+            <span>导入世界</span>
+          </button>
+        </div>
+
+        <div>
+          <div class="bedrock-segmented-label">玩家访问（SegmentedControl）</div>
+          <div class="bedrock-segmented" role="radiogroup" aria-label="玩家访问">
+            <button class="bedrock-seg-item" role="radio" aria-selected="false" aria-checked="false">受邀玩家</button>
+            <button class="bedrock-seg-item" role="radio" aria-selected="true" aria-checked="true">好友</button>
+            <button class="bedrock-seg-item" role="radio" aria-selected="false" aria-checked="false">好友的好友</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="showcase-3col">
+      <!-- Column 1: Buttons + Selects -->
+      <div class="col-stack">
+        <button class="ore-btn">Label</button>
+        <button class="ore-btn secondary">Label</button>
+        <button class="ore-btn dungeons">Dungeons</button>
+        <button class="ore-btn legends">Legends</button>
+
+        <div style="height: 10px"></div>
+
+        <div class="ore-select-wrap">
+          <button class="ore-btn secondary ore-select-btn" id="sel1-btn" aria-expanded="false">
+            <span id="sel1-val">survival</span>
+            <svg width="12" height="8" viewBox="0 0 12 8" shape-rendering="crispEdges"><path d="M0 0h2v2H0zM2 2h2v2H2zM4 4h4v2H4zM8 2h2v2H8zM10 0h2v2h-2z" fill="currentColor"/></svg>
+          </button>
+          <div class="ore-dropdown-list hidden" id="sel1-list">
+            <button class="ore-dropdown-item active" data-val="survival"><span>survival</span><svg class="ore-check-icon" width="14" height="12" viewBox="0 0 14 12" shape-rendering="crispEdges"><path d="M12 0h2v2h-2zM10 2h2v2h-2zM8 4h2v2H8zM6 6h2v2H6zM4 8h2v2H4zM2 6h2v2H2zM0 4h2v2H0z" fill="currentColor"/></svg></button>
+            <button class="ore-dropdown-item" data-val="creative"><span>creative</span><svg class="ore-check-icon" width="14" height="12" viewBox="0 0 14 12" shape-rendering="crispEdges"><path d="M12 0h2v2h-2zM10 2h2v2h-2zM8 4h2v2H8zM6 6h2v2H6zM4 8h2v2H4zM2 6h2v2H2zM0 4h2v2H0z" fill="currentColor"/></svg></button>
+            <button class="ore-dropdown-item" data-val="adventure"><span>adventure</span><svg class="ore-check-icon" width="14" height="12" viewBox="0 0 14 12" shape-rendering="crispEdges"><path d="M12 0h2v2h-2zM10 2h2v2h-2zM8 4h2v2H8zM6 6h2v2H6zM4 8h2v2H4zM2 6h2v2H2zM0 4h2v2H0z" fill="currentColor"/></svg></button>
+          </div>
+        </div>
+
+        <div class="ore-select-wrap">
+          <button class="ore-btn secondary ore-select-btn" id="sel2-btn" aria-expanded="false">
+            <span id="sel2-val">normal</span>
+            <svg width="12" height="8" viewBox="0 0 12 8" shape-rendering="crispEdges"><path d="M0 0h2v2H0zM2 2h2v2H2zM4 4h4v2H4zM8 2h2v2H8zM10 0h2v2h-2z" fill="currentColor"/></svg>
+          </button>
+          <div class="ore-dropdown-list hidden" id="sel2-list">
+            <button class="ore-dropdown-item" data-val="peaceful"><span>peaceful</span><svg class="ore-check-icon" width="14" height="12" viewBox="0 0 14 12" shape-rendering="crispEdges"><path d="M12 0h2v2h-2zM10 2h2v2h-2zM8 4h2v2H8zM6 6h2v2H6zM4 8h2v2H4zM2 6h2v2H2zM0 4h2v2H0z" fill="currentColor"/></svg></button>
+            <button class="ore-dropdown-item active" data-val="normal"><span>normal</span><svg class="ore-check-icon" width="14" height="12" viewBox="0 0 14 12" shape-rendering="crispEdges"><path d="M12 0h2v2h-2zM10 2h2v2h-2zM8 4h2v2H8zM6 6h2v2H6zM4 8h2v2H4zM2 6h2v2H2zM0 4h2v2H0z" fill="currentColor"/></svg></button>
+            <button class="ore-dropdown-item" data-val="hard"><span>hard</span><svg class="ore-check-icon" width="14" height="12" viewBox="0 0 14 12" shape-rendering="crispEdges"><path d="M12 0h2v2h-2zM10 2h2v2h-2zM8 4h2v2H8zM6 6h2v2H6zM4 8h2v2H4zM2 6h2v2H2zM0 4h2v2H0z" fill="currentColor"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 2: Sliders + ProgressBar + Checkbox/Switch + Diamond Radios + Pixel Spinner -->
+      <div class="col-stack" style="gap: 24px">
+        <!-- Continuous Green Slider -->
+        <div class="ore-slider-box" id="slider-green">
+          <div class="ore-slider-track"><div class="ore-slider-fill" style="width: 70%"></div></div>
+          <div class="ore-slider-thumb" style="left: 70%"></div>
+          <input class="ore-slider-native" type="range" min="0" max="100" value="70" aria-label="Volume" />
+        </div>
+
+        <!-- Segmented Gold Slider -->
+        <div class="ore-slider-box segmented" id="slider-gold">
+          <div class="ore-slider-track">
+            <div class="ore-slider-fill" style="width: 70%"></div>
+            <div class="ore-slider-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+          <div class="ore-slider-thumb" style="left: 70%"></div>
+          <input class="ore-slider-native" type="range" min="0" max="100" step="10" value="70" aria-label="Render Distance" />
+        </div>
+
+        <!-- ProgressBar -->
+        <div class="ore-progress-wrap">
+          <div class="ore-progress-track"><div class="ore-progress-fill" style="width: 59%"></div></div>
+          <span class="ore-progress-label">59%</span>
+        </div>
+
+        <!-- Checkbox + Switch row -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div class="ore-check-row" id="chk-updates" role="checkbox" aria-checked="true" tabindex="0">
+            <span class="ore-checkbox checked">
+              <svg width="14" height="12" viewBox="0 0 14 12" shape-rendering="crispEdges">
+                <path d="M12 0h2v2h-2zM10 2h2v2h-2zM8 4h2v2H8zM6 6h2v2H6zM4 8h2v2H4zM2 6h2v2H2zM0 4h2v2H0z" fill="#ffffff"/>
+              </svg>
+            </span>
+            <span>Receive updates</span>
+          </div>
+
+          <div class="ore-switch-wrap" id="sw-autosave" role="switch" aria-checked="false" tabindex="0">
+            <div class="ore-switch">
+              <div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div>
+              <div class="ore-switch-thumb"></div>
+            </div>
+            <span>Enable autosave</span>
+          </div>
+        </div>
+
+        <!-- Diamond Radios + Chunky Pixel Spinner -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+          <div class="radio-grid" role="radiogroup" aria-label="OreUI Radio Styles">
+            <div class="ore-radio-row" data-radio="exp" role="radio" aria-checked="false" tabindex="0">
+              <span class="ore-radio-diamond"><span class="ore-radio-dot"></span></span>
+              <span>Experimental</span>
+            </div>
+            <div class="ore-radio-row" data-radio="realms" role="radio" aria-checked="true" tabindex="0">
+              <span class="ore-radio-diamond checked purple"><span class="ore-radio-dot"></span></span>
+              <span>Realms</span>
+            </div>
+            <div class="ore-radio-row" data-radio="edu" role="radio" aria-checked="true" tabindex="0">
+              <span class="ore-radio-diamond checked green"><span class="ore-radio-dot"></span></span>
+              <span>Education</span>
+            </div>
+            <div class="ore-radio-row disabled" role="radio" aria-checked="false" aria-disabled="true">
+              <span class="ore-radio-diamond disabled"><span class="ore-radio-dot"></span></span>
+              <span>Shop</span>
+            </div>
+          </div>
+
+          <!-- Chunky Pixel-Art C-Arc Spinner -->
+          <svg class="ore-pixel-spinner" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-label="Loading">
+            <rect x="6" y="1" width="4" height="2" fill="currentColor"/>
+            <rect x="4" y="3" width="2" height="2" fill="currentColor"/>
+            <rect x="2" y="5" width="2" height="6" fill="currentColor"/>
+            <rect x="4" y="11" width="2" height="2" fill="currentColor"/>
+            <rect x="6" y="13" width="4" height="2" fill="currentColor"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Column 3: TextFields (Normal, Value, Error) + Tint Tags -->
+      <div class="col-stack">
+        <div class="ore-field">
+          <label class="ore-field-label" for="inp-email">Your email</label>
+          <input class="ore-field-input" id="inp-email" type="email" placeholder="hi@example.com" />
+          <div class="ore-field-desc">We won't share your email</div>
+        </div>
+
+        <div class="ore-field">
+          <label class="ore-field-label" for="inp-user">Username</label>
+          <input class="ore-field-input" id="inp-user" type="text" value="Shawn" />
+        </div>
+
+        <div class="ore-field error">
+          <label class="ore-field-label" for="inp-err">Label</label>
+          <input class="ore-field-input" id="inp-err" type="text" aria-invalid="true" />
+          <div class="ore-field-desc">Description</div>
+          <div class="ore-field-err">This is an error message.</div>
+        </div>
+
+        <div class="tag-row">
+          <span class="ore-tag primary">Primary</span>
+          <span class="ore-tag informative">Informative</span>
+          <span class="ore-tag notice">Notice</span>
+          <span class="ore-tag neutral">Neutral</span>
+          <span class="ore-tag realms">Realms</span>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 5-State Design Spec Matrix (Hero, Primary, Secondary, Destructive, Slider) -->
+    <section id="panel-states" class="hidden">
+      <div class="state-matrix-board">
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">Hero Button (Display Uppercase + Shadow)</div>
+          <div class="state-row"><span class="state-label">Normal</span><button class="ore-btn">HERO BUTTON</button></div>
+          <div class="state-row"><span class="state-label">Hovered</span><button class="ore-btn is-hovered">HERO BUTTON</button></div>
+          <div class="state-row"><span class="state-label">Focused</span><button class="ore-btn is-focused">HERO BUTTON</button></div>
+          <div class="state-row"><span class="state-label">Pressed</span><button class="ore-btn is-pressed">HERO BUTTON</button></div>
+          <div class="state-row"><span class="state-label">Disabled</span><button class="ore-btn is-disabled" disabled>HERO BUTTON</button></div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">Primary Button (Body Typography)</div>
+          <div class="state-row"><span class="state-label">Normal</span><button class="ore-btn bedrock-text">Primary button</button></div>
+          <div class="state-row"><span class="state-label">Hovered</span><button class="ore-btn bedrock-text is-hovered">Primary button</button></div>
+          <div class="state-row"><span class="state-label">Focused</span><button class="ore-btn bedrock-text is-focused">Primary button</button></div>
+          <div class="state-row"><span class="state-label">Pressed</span><button class="ore-btn bedrock-text is-pressed">Primary button</button></div>
+          <div class="state-row"><span class="state-label">Disabled</span><button class="ore-btn bedrock-text is-disabled" disabled>Primary button</button></div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">Secondary Button</div>
+          <div class="state-row"><span class="state-label">Normal</span><button class="ore-btn secondary">Secondary button</button></div>
+          <div class="state-row"><span class="state-label">Hovered</span><button class="ore-btn secondary is-hovered">Secondary button</button></div>
+          <div class="state-row"><span class="state-label">Focused</span><button class="ore-btn secondary is-focused">Secondary button</button></div>
+          <div class="state-row"><span class="state-label">Pressed</span><button class="ore-btn secondary is-pressed">Secondary button</button></div>
+          <div class="state-row"><span class="state-label">Disabled</span><button class="ore-btn secondary is-disabled" disabled>Secondary button</button></div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">Destructive Button</div>
+          <div class="state-row"><span class="state-label">Normal</span><button class="ore-btn danger bedrock-text">Destructive button</button></div>
+          <div class="state-row"><span class="state-label">Hovered</span><button class="ore-btn danger bedrock-text is-hovered">Destructive button</button></div>
+          <div class="state-row"><span class="state-label">Focused</span><button class="ore-btn danger bedrock-text is-focused">Destructive button</button></div>
+          <div class="state-row"><span class="state-label">Pressed</span><button class="ore-btn danger bedrock-text is-pressed">Destructive button</button></div>
+          <div class="state-row"><span class="state-label">Disabled</span><button class="ore-btn danger bedrock-text is-disabled" disabled>Destructive button</button></div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">Slider (5 States)</div>
+          <div class="state-row"><span class="state-label">Normal</span><div class="slider-card-row"><div class="slider-card-head"><span>States demonstration</span><span>3</span></div><div class="ore-slider-box"><div class="ore-slider-track"><div class="ore-slider-fill" style="width:30%"></div><div class="ore-slider-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="ore-slider-thumb" style="left:30%"></div></div></div></div>
+          <div class="state-row"><span class="state-label">Hovered</span><div class="slider-card-row"><div class="slider-card-head"><span>States demonstration</span><span>3</span></div><div class="ore-slider-box"><div class="ore-slider-track"><div class="ore-slider-fill" style="width:30%"></div><div class="ore-slider-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="ore-slider-thumb" style="left:30%;background-color:var(--gray-10)"></div></div></div></div>
+          <div class="state-row"><span class="state-label">Focused</span><div class="slider-card-row focused"><div class="slider-card-head"><span>States demonstration</span><span>3</span></div><div class="ore-slider-box"><div class="ore-slider-track"><div class="ore-slider-fill" style="width:30%"></div><div class="ore-slider-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="ore-slider-thumb" style="left:30%"></div></div></div></div>
+          <div class="state-row"><span class="state-label">Pressed</span><div class="slider-card-row"><div class="slider-card-head"><span>States demonstration</span><span>3</span></div><div class="ore-slider-box"><div class="ore-slider-track"><div class="ore-slider-fill" style="width:30%"></div><div class="ore-slider-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="ore-slider-thumb" style="left:30%;background-color:var(--gray-40)"></div></div></div></div>
+          <div class="state-row"><span class="state-label">Disabled</span><div class="slider-card-row disabled"><div class="slider-card-head"><span>States demonstration</span><span>3</span></div><div class="ore-slider-box"><div class="ore-slider-track"><div class="ore-slider-fill" style="width:30%"></div><div class="ore-slider-ticks"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="ore-slider-thumb" style="left:30%"></div></div></div></div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">Switch (On / Off × 5 States)</div>
+          <div class="switch-matrix-grid">
+            <span></span><span>Normal</span><span>Hovered</span><span>Focused</span><span>Pressed</span><span>Disabled</span>
+            <span class="state-label">On</span>
+            <div class="switch-cell"><div class="ore-switch on"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch on is-hovered"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch on is-focused"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch on is-pressed"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch on is-disabled"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <span class="state-label">Off</span>
+            <div class="switch-cell"><div class="ore-switch"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch is-hovered"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch is-focused"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch is-pressed"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+            <div class="switch-cell"><div class="ore-switch is-disabled"><div class="ore-switch-track"><span class="ore-switch-i"></span><svg class="ore-switch-o" viewBox="0 0 10 10" shape-rendering="crispEdges"><path d="M2 0h6v2H2zM0 2h2v6H0zM8 2h2v6H8zM2 8h6v2H2z" fill="currentColor"/></svg></div><div class="ore-switch-thumb"></div></div></div>
+          </div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">TextField (5 States)</div>
+          <div class="state-row"><span class="state-label">Normal</span><div class="tf-card-row"><span class="ore-field-label">Label</span><input class="ore-field-input" type="text" readonly /><span class="ore-field-desc">Description</span></div></div>
+          <div class="state-row"><span class="state-label">Hovered</span><div class="tf-card-row"><span class="ore-field-label">Label</span><input class="ore-field-input" type="text" readonly /><span class="ore-field-desc">Description</span></div></div>
+          <div class="state-row"><span class="state-label">Focused</span><div class="tf-card-row focused"><span class="ore-field-label">Label</span><input class="ore-field-input" type="text" readonly /><span class="ore-field-desc">Description</span></div></div>
+          <div class="state-row"><span class="state-label">Pressed</span><div class="tf-card-row"><span class="ore-field-label">Label</span><input class="ore-field-input" type="text" readonly /><span class="ore-field-desc">Description</span></div></div>
+          <div class="state-row"><span class="state-label">Disabled</span><div class="tf-card-row disabled"><span class="ore-field-label">Label</span><input class="ore-field-input" type="text" disabled /><span class="ore-field-desc">Description</span></div></div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">SegmentedControl Setting Card (Title + Description + Toggle Specific Description)</div>
+          <div class="seg-setting-card">
+            <div class="seg-setting-title">Title</div>
+            <div class="seg-setting-desc">An optional description of the toggles</div>
+            <div class="bedrock-segmented" style="grid-template-columns: repeat(2, 1fr)" id="seg-card-demo">
+              <button class="bedrock-seg-item" aria-selected="true" data-desc="Toggle specific description 1">First long wrap sentence</button>
+              <button class="bedrock-seg-item" aria-selected="false" data-desc="Toggle specific description 2">Second long wrap sentence</button>
+            </div>
+            <div class="seg-setting-desc" id="seg-card-active-desc">Toggle specific description 1</div>
+          </div>
+        </div>
+
+        <div class="state-matrix-section">
+          <div class="state-matrix-title">Scrollbar (MC Bedrock 4px Track + 16px 3D Beveled Thumb)</div>
+          <div class="bedrock-scrollbar-demo">
+            <div class="bedrock-scroll-content" id="bedrock-scroll-pane">
+              Chunk (0, 0) loaded — Native scroll physics preserved<br/>
+              Chunk (0, 1) loaded — Drag or scroll to move 3D thumb<br/>
+              Chunk (0, 2) loaded — Narrow 4px track centered behind 16px thumb<br/>
+              Chunk (1, 0) loaded — 2px black border + 2px white inner bevel<br/>
+              Chunk (1, 1) loaded — 4px bottom #58585a 3D shadow lip<br/>
+              Chunk (1, 2) loaded — Subtle 2px drop shadow beneath thumb<br/>
+              Chunk (2, 0) loaded — Syncs dynamically with scroll offset<br/>
+              Chunk (2, 1) loaded — Terminal degrades to █ / ░ indicator<br/>
+              Chunk (2, 2) loaded — End of scroll region
+            </div>
+            <div class="bedrock-scrollbar-rail">
+              <div class="bedrock-scrollbar-track"></div>
+              <div class="bedrock-scrollbar-thumb" id="bedrock-scroll-thumb"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Overlays, Dialog, Accordion & Table -->
+    <section id="panel-overlays" class="panel-grid hidden">
+      <div class="ore-card">
+        <div class="ore-card-head">Dialog (Focus Trap + Esc) & Danger / Realms Buttons</div>
+        <div class="ore-card-body">
+          <button class="ore-btn danger" id="open-dlg">Open Confirm Dialog</button>
+          <button class="ore-btn realms">Realms Plus</button>
+        </div>
+      </div>
+      <div class="ore-card">
+        <div class="ore-card-head">Table</div>
+        <div class="ore-card-body">
+          <table class="ore-table">
+            <thead><tr><th>Server</th><th>Players</th><th>Ping</th></tr></thead>
+            <tbody>
+              <tr><td>Local Bedrock</td><td>1 / 8</td><td>4 ms</td></tr>
+              <tr><td>Realms Plus</td><td>5 / 10</td><td>32 ms</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Terminal (Cells) -->
+    <section id="panel-terminal" class="hidden">
+      <pre class="terminal-box" id="term-out"></pre>
+    </section>
+  </main>
+
+  <!-- Modal Dialog -->
+  <div class="ore-scrim" id="dlg-scrim" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
+    <div class="ore-dialog">
+      <div class="ore-card-head" id="dlg-h">Delete World?</div>
+      <div class="ore-card-body">
+        <div>This action cannot be undone. Press <strong>Esc</strong> to cancel and restore focus.</div>
+        <div style="display:flex;gap:10px">
+          <button class="ore-btn secondary" id="dlg-cancel">Cancel</button>
+          <button class="ore-btn danger" id="dlg-ok">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const html = document.documentElement;
+    document.getElementById('btn-scheme').onclick = (e) => {
+      const next = html.dataset.scheme === 'light' ? 'dark' : 'light';
+      html.dataset.scheme = next;
+      e.target.textContent = 'Scheme: ' + (next === 'light' ? 'Light' : 'Dark');
+    };
+    document.getElementById('btn-contrast').onclick = (e) => {
+      const next = html.dataset.contrast === 'normal' ? 'high' : 'normal';
+      html.dataset.contrast = next;
+      e.target.textContent = 'Contrast: ' + (next === 'normal' ? 'Normal' : 'High');
+    };
+    document.getElementById('btn-motion').onclick = (e) => {
+      const next = html.dataset.motion === 'normal' ? 'reduced' : 'normal';
+      html.dataset.motion = next;
+      e.target.textContent = 'Motion: ' + (next === 'normal' ? 'Normal' : 'Reduced');
+      renderTerminal();
+    };
+    document.getElementById('btn-dir').onclick = (e) => {
+      const next = html.dir === 'ltr' ? 'rtl' : 'ltr';
+      html.dir = next;
+      e.target.textContent = 'Dir: ' + next.toUpperCase();
+    };
+
+    // Bedrock 3D Depressed Tabs interaction
+    document.querySelectorAll('.bedrock-tab').forEach((btab) => {
+      btab.onclick = () => {
+        document.querySelectorAll('.bedrock-tab').forEach((t) => t.setAttribute('aria-selected', t === btab));
+      };
+    });
+
+    // Bedrock SegmentedControl interaction (scoped per .bedrock-segmented group)
+    document.querySelectorAll('.bedrock-segmented').forEach((group) => {
+      const items = [...group.querySelectorAll('.bedrock-seg-item')];
+      items.forEach((seg) => {
+        seg.onclick = () => {
+          items.forEach((s) => {
+            const active = s === seg;
+            s.setAttribute('aria-selected', active);
+            s.setAttribute('aria-checked', active);
+          });
+          if (seg.dataset.desc) {
+            const descEl = document.getElementById('seg-card-active-desc');
+            if (descEl) descEl.textContent = seg.dataset.desc;
+          }
+        };
+      });
+    });
+
+    // Tabs
+    const tabs = [...document.querySelectorAll('.ore-tab')];
+    tabs.forEach((tab) => {
+      tab.onclick = () => {
+        tabs.forEach((t) => {
+          const active = t === tab;
+          t.setAttribute('aria-selected', active);
+          document.getElementById('panel-' + t.dataset.tab).classList.toggle('hidden', !active);
+        });
+      };
+    });
+
+    // Selects (with click-outside close)
+    function wireSelect(btnId, listId, valId) {
+      const btn = document.getElementById(btnId);
+      const list = document.getElementById(listId);
+      const val = document.getElementById(valId);
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const closed = list.classList.toggle('hidden');
+        btn.setAttribute('aria-expanded', !closed);
+      };
+      list.querySelectorAll('.ore-dropdown-item').forEach((item) => {
+        item.onclick = (e) => {
+          e.stopPropagation();
+          val.textContent = item.dataset.val;
+          list.querySelectorAll('.ore-dropdown-item').forEach((i) => i.classList.toggle('active', i === item));
+          list.classList.add('hidden');
+          btn.setAttribute('aria-expanded', 'false');
+        };
+      });
+      document.addEventListener('click', () => {
+        if (!list.classList.contains('hidden')) {
+          list.classList.add('hidden');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+    wireSelect('sel1-btn', 'sel1-list', 'sel1-val');
+    wireSelect('sel2-btn', 'sel2-list', 'sel2-val');
+
+    // Sliders
+    document.querySelectorAll('.ore-slider-box').forEach((box) => {
+      const inp = box.querySelector('.ore-slider-native');
+      const fill = box.querySelector('.ore-slider-fill');
+      const thumb = box.querySelector('.ore-slider-thumb');
+      const sync = () => {
+        const pct = ((inp.value - inp.min) / (inp.max - inp.min)) * 100;
+        fill.style.width = pct + '%';
+        thumb.style.left = pct + '%';
+      };
+      inp.oninput = sync;
+      sync();
+    });
+
+    // Checkbox & Switch & Diamond Radios
+    const chk = document.getElementById('chk-updates');
+    chk.onclick = () => {
+      const on = chk.getAttribute('aria-checked') !== 'true';
+      chk.setAttribute('aria-checked', on);
+      const box = chk.querySelector('.ore-checkbox');
+      box.classList.toggle('checked', on);
+      box.querySelector('svg').style.visibility = on ? 'visible' : 'hidden';
+    };
+    const swWrap = document.getElementById('sw-autosave');
+    swWrap.onclick = () => {
+      const sw = swWrap.querySelector('.ore-switch');
+      const on = !sw.classList.contains('on');
+      sw.classList.toggle('on', on);
+      swWrap.setAttribute('aria-checked', on);
+    };
+    document.querySelectorAll('.ore-radio-row:not(.disabled)').forEach((row) => {
+      row.onclick = () => {
+        const d = row.querySelector('.ore-radio-diamond');
+        const on = !d.classList.contains('checked');
+        d.classList.toggle('checked', on);
+        row.setAttribute('aria-checked', on);
+      };
+    });
+
+    // Dialog + Esc focus restore
+    const scrim = document.getElementById('dlg-scrim');
+    let trigger = null;
+    const closeDlg = () => { scrim.classList.remove('open'); if (trigger) trigger.focus(); };
+    document.getElementById('open-dlg').onclick = (e) => {
+      trigger = e.currentTarget;
+      scrim.classList.add('open');
+      document.getElementById('dlg-cancel').focus();
+    };
+    document.getElementById('dlg-cancel').onclick = closeDlg;
+    document.getElementById('dlg-ok').onclick = closeDlg;
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && scrim.classList.contains('open')) closeDlg(); });
+
+    // Bedrock Scrollbar live sync
+    const scrollPane = document.getElementById('bedrock-scroll-pane');
+    const scrollThumb = document.getElementById('bedrock-scroll-thumb');
+    if (scrollPane && scrollThumb) {
+      const syncScroll = () => {
+        const maxScroll = Math.max(1, scrollPane.scrollHeight - scrollPane.clientHeight);
+        const ratio = scrollPane.scrollTop / maxScroll;
+        const maxTop = Math.max(0, scrollPane.clientHeight - scrollThumb.offsetHeight);
+        scrollThumb.style.top = (ratio * maxTop) + 'px';
+      };
+      scrollPane.addEventListener('scroll', syncScroll);
+      syncScroll();
+    }
+
+    function renderTerminal() {
+      const reduced = html.dataset.motion === 'reduced';
+      document.getElementById('term-out').textContent = [
+        'OreUI-NSH Terminal (Cells) Lossless Degradation',
+        '────────────────────────────────────────────────────────────',
+        'Buttons    : [> LABEL <]  [ Label ]  [ DUNGEONS ]  [ LEGENDS ]',
+        'Select     : [ survival ▼ ]   [ normal ▼ ]',
+        'Slider     : [=========●----]  (70%)',
+        'ProgressBar: █████████░░░░░░░ 59%',
+        'Checkbox   : [x] Receive updates   Switch: [OFF] Enable autosave',
+        'Radio      : ( ) Experimental  (*) Realms  (*) Education',
+        'Spinner    : ' + (reduced ? '● Loading (ReducedMotion)' : '⠋ Loading'),
+        'Tags       : <Primary> <Informative> <Notice> <Neutral> <Realms>'
+      ].join('\n');
+    }
+    renderTerminal();
+  </script>
+</body>
+</html>

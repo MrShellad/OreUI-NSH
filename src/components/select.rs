@@ -9,12 +9,7 @@
 
 use std::rc::Rc;
 
-use nsh_core::{
-    Color,
-    element::is_desktop,
-    geometry::Size as GeoSize,
-    prelude::*,
-};
+use nsh_core::{Color, KeyEvent, element::is_desktop, geometry::Size as GeoSize, prelude::*};
 
 use crate::{
     components::menu::MenuListContext,
@@ -66,8 +61,7 @@ impl SelectState {
             self.highlighted = 0;
             return;
         }
-        self.highlighted =
-            (self.highlighted as isize + delta).rem_euclid(count as isize) as usize;
+        self.highlighted = (self.highlighted as isize + delta).rem_euclid(count as isize) as usize;
     }
 
     /// Confirm the currently highlighted filtered option.
@@ -142,6 +136,18 @@ pub struct SelectProps {
     pub default_open: Prop<bool>,
     /// Accessible label.
     pub accessibility_label: Prop<Option<SharedString>>,
+    /// Optional maximum height (in points, scaled by `ui_scale`) for the scrollable options list
+    /// so long lists never overflow outside the window (snapped to an exact multiple of item row height;
+    /// defaults to `288.0`).
+    pub max_dropdown_height: Prop<Option<f32>>,
+    /// Enables a pinned instant-filter search input at the top of the open dropdown.
+    #[prop(default)]
+    pub searchable: Prop<bool>,
+    /// Placeholder text shown in the dropdown search input when `searchable` is `true`.
+    pub search_placeholder: Prop<Option<SharedString>>,
+    /// Optional pinned header slot rendered at the top of the open dropdown above the scrollable
+    /// option list.
+    pub header: Prop<Option<Slot>>,
     /// Option items (`MenuItem`) rendered when open (lazily instantiated per opening).
     #[prop(lazy)]
     pub children: Prop<Children>,
@@ -181,12 +187,17 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
     let is_disabled = props.is_disabled;
     let size_prop = props.size;
     let a11y_label = props.accessibility_label;
+    let max_dropdown_h_prop = props.max_dropdown_height;
+    let searchable_prop = props.searchable;
+    let search_placeholder_prop = props.search_placeholder;
+    let header_slot = props.header;
     let items = props.children;
 
     let hovered = signal(false);
     let focused = signal(false);
     let pressed = signal(false);
     let hovered_item = signal(None::<SharedString>);
+    let search_query = signal(SharedString::from(""));
     let trigger_ref = element_ref();
     let trigger_size = signal(None::<GeoSize<Points>>);
     let body_font = t.semantic.font_size_body;
@@ -198,33 +209,38 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
     let set_open = move |next: bool| {
         if !next {
             hovered_item.set(None);
+            search_query.set(SharedString::from(""));
         }
         internal_open.set(next);
         cx.emit(SelectEvent::OpenChange(next));
     };
 
+    // Match `Button`'s Option B Bedrock 1.27 outer height calibration (`Sm = 44pt`, `Md = 50pt`,
+    // `Lg = 56pt` outer incl. 4pt focus ring -> `40 / 46 / 52pt` visible box, `14pt` font on Sm/Md).
+    let trigger_min_height = move |size: Size| {
+        let base = match size {
+            Size::Sm => 44.0 * scale,
+            Size::Md => 50.0 * scale,
+            Size::Lg => 56.0 * scale,
+        };
+        if desktop {
+            base
+        } else {
+            base.max(crate::foundation::MIN_TOUCH_TARGET_PT)
+        }
+    };
+    let control_font_size = move |size: Size| match size {
+        Size::Sm | Size::Md => sm_font,
+        Size::Lg => body_font,
+    };
+
+    let exact_row_height =
+        move || (trigger_min_height(size_prop.get()) - unit * 4.0).max(unit * 18.0);
+
     provide_context(MenuListContext {
         selected_value: Rc::new(current_val),
         hovered_value: hovered_item,
-        item_min_height: Rc::new(move || {
-            if desktop {
-                // `trigger_size.height` includes the flush `2u` (`1u` top + `1u` bottom) outer focus ring,
-                // so `visible_h = trigger_h - 2u`. Subtracting the dropdown panel's `2u` top + `2u` bottom
-                // border+padding (`4u`) makes each `MenuItem` row match the trigger's inner face height 1:1
-                // (`visible_h - 4u` = `trigger_h - 6u`).
-                Some(
-                    trigger_size
-                        .get()
-                        .map(|s| (s.height.0 - unit * 6.0).max(unit * 18.0))
-                        .unwrap_or_else(|| {
-                            (size_prop.get().scaled_height(true, scale) - unit * 4.0)
-                                .max(unit * 18.0)
-                        }),
-                )
-            } else {
-                Some(size_prop.get().scaled_height(false, scale))
-            }
-        }),
+        item_min_height: Rc::new(move || Some(exact_row_height())),
         item_padding_x: Rc::new(move || {
             if desktop {
                 // Panel border (1u) + panel padding (1u) + item border (1u) + item px (5u) = 8u (16pt),
@@ -234,7 +250,8 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                 None
             }
         }),
-        item_font_size: Rc::new(move || Some(size_prop.get().font_size(body_font, sm_font))),
+        item_font_size: Rc::new(move || Some(control_font_size(size_prop.get()))),
+        filter_query: search_query,
         on_select: Rc::new(move |val: SharedString| {
             internal_val.set(Some(val.clone()));
             cx.emit(SelectEvent::Change(val));
@@ -258,7 +275,8 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
             s_rest
         }
     };
-    let is_focused = move || !is_disabled.get() && focused.get();
+    let is_focused =
+        move || !is_disabled.get() && crate::foundation::is_focus_ring_visible(focused);
     let focus_ring_color = t.semantic.border_focus;
 
     let build_trigger = move || {
@@ -268,7 +286,14 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
             .justify_between()
             .w_full()
             .px(px(unit * 7.0))
-            .py(move || px(size_prop.get().padding_y(space_step) + unit))
+            .py(move || {
+                let py = match size_prop.get() {
+                    Size::Sm => space_step * 1.25,
+                    Size::Md => space_step * 2.0,
+                    Size::Lg => space_step * 2.5,
+                };
+                px(py)
+            })
             .gap(px(space_step * 2.0))
             .child(
                 text(move || {
@@ -277,16 +302,19 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                         .unwrap_or_else(|| SharedString::from("Select..."))
                 })
                 .text_color(move || active_bevel().foreground)
-                .text_size(move || px(size_prop.get().font_size(body_font, sm_font))),
+                .text_size(move || px(control_font_size(size_prop.get())))
+                .line_height(move || {
+                    let fs = control_font_size(size_prop.get());
+                    px((fs * 1.4).ceil() + unit)
+                }),
             )
-            .child(pixel_select_chevron(
-                unit,
-                is_open,
-                move || active_bevel().foreground,
-            ));
+            .child(pixel_select_chevron(unit, is_open, move || {
+                active_bevel().foreground
+            }));
 
         let mut btn = nsh_base::button()
             .w_full()
+            .focusable(false)
             .disabled(move || is_disabled.get())
             .cursor(move || {
                 if is_disabled.get() {
@@ -307,6 +335,8 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                 pressed.set(false);
             })
             .on_press_down(move |_: &()| {
+                crate::foundation::set_external_focus_visible(false);
+                focused.set(false);
                 if !is_disabled.get() {
                     pressed.set(true);
                 }
@@ -325,13 +355,7 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
             view()
                 .flex_col()
                 .w_full()
-                .min_h(move || px(size_prop.get().scaled_height(desktop, scale)))
-                .on_focus(move |_: &()| {
-                    if !is_disabled.get() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| focused.set(false))
+                .min_h(move || px(trigger_min_height(size_prop.get())))
                 .child(ore_bevel_box_reactive(
                     active_bevel,
                     is_focused,
@@ -342,10 +366,56 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
         )
     };
 
+    let build_search_bar = move || {
+        let placeholder_text = search_placeholder_prop
+            .get()
+            .unwrap_or_else(|| SharedString::from("搜索..."));
+        view()
+            .w_full()
+            .flex_shrink_0()
+            .h(move || px(exact_row_height()))
+            .bg(it.bg)
+            .border(px(it.border_width))
+            .border_color(it.border)
+            .px(px(unit * 4.0))
+            .items_center()
+            .child(
+                nsh_core::element::input()
+                    .flex_1()
+                    .w_full()
+                    .h_full()
+                    .value(move || search_query.get().to_string())
+                    .placeholder(placeholder_text.to_string())
+                    .placeholder_color(it.placeholder)
+                    .caret_color(it.caret)
+                    .text_color(it.fg)
+                    .text_size(move || px(control_font_size(size_prop.get())))
+                    .on_change(move |val: &str| {
+                        search_query.set(SharedString::from(val.to_owned()));
+                    }),
+            )
+    };
+
     if desktop {
         return view()
             .flex_col()
             .w_full()
+            .focusable(move || !is_disabled.get())
+            .on_focus(move |_: &()| {
+                if !is_disabled.get_untracked() && crate::foundation::focus_ring_allowed() {
+                    focused.set(true);
+                }
+            })
+            .on_blur(move |_: &()| focused.set(false))
+            .on_key_down(move |ev: &KeyEvent| {
+                if focused.get_untracked()
+                    && !is_disabled.get_untracked()
+                    && !is_open()
+                    && matches!(ev.key.as_str(), "Enter" | " ")
+                {
+                    set_open(true);
+                }
+            })
             .element_ref(&trigger_ref)
             .on_layout(move |bounds: &Bounds<Points>| {
                 trigger_size.set(Some(bounds.size));
@@ -381,8 +451,32 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                             .border(px(it.border_width))
                             .border_color(ot.panel_border)
                             .p(px(unit))
+                            .gap(px(unit))
                             .optional_label(a11y_label)
-                            .child(items),
+                            .child(when(move || searchable_prop.get(), build_search_bar))
+                            .child(when(
+                                move || header_slot.get().is_some(),
+                                move || {
+                                    view()
+                                        .w_full()
+                                        .flex_shrink_0()
+                                        .pb(px(unit))
+                                        .child(header_slot.get().map(Slot::element))
+                                },
+                            ))
+                            .child(
+                                scroll()
+                                    .flex_col()
+                                    .w_full()
+                                    .max_h(move || {
+                                        let row_h = exact_row_height();
+                                        let base =
+                                            max_dropdown_h_prop.get().unwrap_or(288.0) * scale;
+                                        let visible_rows = (base / row_h).floor().max(1.0);
+                                        px(visible_rows * row_h)
+                                    })
+                                    .child(items),
+                            ),
                     )
             }))
             .into_element();
@@ -392,6 +486,22 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
     view()
         .flex_col()
         .w_full()
+        .focusable(move || !is_disabled.get())
+        .on_focus(move |_: &()| {
+            if !is_disabled.get_untracked() && crate::foundation::focus_ring_allowed() {
+                focused.set(true);
+            }
+        })
+        .on_blur(move |_: &()| focused.set(false))
+        .on_key_down(move |ev: &KeyEvent| {
+            if focused.get_untracked()
+                && !is_disabled.get_untracked()
+                && !is_open()
+                && matches!(ev.key.as_str(), "Enter" | " ")
+            {
+                set_open(true);
+            }
+        })
         .child(build_trigger())
         .child(when(is_open, move || {
             nsh_base::dialog()
@@ -419,7 +529,29 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
                                 .gap(px(unit))
                                 .optional_label(a11y_label)
                                 .on_press(move |_: &()| {})
-                                .child(items),
+                                .child(when(move || searchable_prop.get(), build_search_bar))
+                                .child(when(
+                                    move || header_slot.get().is_some(),
+                                    move || {
+                                        view()
+                                            .w_full()
+                                            .flex_shrink_0()
+                                            .child(header_slot.get().map(Slot::element))
+                                    },
+                                ))
+                                .child(
+                                    scroll()
+                                        .flex_col()
+                                        .w_full()
+                                        .max_h(move || {
+                                            let row_h = exact_row_height();
+                                            let base =
+                                                max_dropdown_h_prop.get().unwrap_or(320.0) * scale;
+                                            let visible_rows = (base / row_h).floor().max(1.0);
+                                            px(visible_rows * row_h)
+                                        })
+                                        .child(items),
+                                ),
                         ),
                 )
         }))

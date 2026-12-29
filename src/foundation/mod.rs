@@ -1,11 +1,16 @@
 //! OreUI visual primitives: 3D bevels, pixel grid sizing, touch targets, and Terminal cell degradation.
 
 pub mod bevel;
+pub mod focus;
 pub mod motion;
 pub mod size;
 pub mod terminal;
 
 pub use bevel::{BevelState, BevelStyle, ore_bevel_box, ore_bevel_box_reactive};
+pub use focus::{
+    OreFocus, bind_component_focus, bind_component_focus_callbacks, bind_view_focus,
+    focus_ring_allowed, is_focus_ring_visible, set_external_focus_visible,
+};
 pub use motion::{
     BEZIER_SLIDER_OVERSHOOT, BEZIER_SPRING_BOUNCE, DURATION_BUBBLE_MS, DURATION_COLLAPSE_MS,
     DURATION_DRAWER_MS, DURATION_EXPAND_MS, DURATION_FOCUS_MS, DURATION_OVERLAY_MS,

@@ -63,6 +63,9 @@ pub struct TextFieldWithButtonProps {
     /// Shows an inline `✕` clear button when non-empty and editable.
     #[prop(default)]
     pub clearable: Prop<bool>,
+    /// Enables platform spell-check / auto-correction (default `false` for seeds, IPs, and links).
+    #[prop(default)]
+    pub auto_correct: Prop<bool>,
     /// Optional accessibility label for the input field.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -97,6 +100,9 @@ pub fn TextFieldWithButton(
 
     let internal = signal(props.default_value.get());
     let focused = signal(false);
+    let outer_focused = signal(false);
+    let outer_ref = element_ref();
+    let input_ref = element_ref();
     let clear_hovered = signal(false);
     let clear_pressed = signal(false);
     let btn_hovered = signal(false);
@@ -117,6 +123,7 @@ pub fn TextFieldWithButton(
     let required_prop = props.is_required;
     let invalid_prop = props.is_invalid;
     let clearable_prop = props.clearable;
+    let auto_correct_prop = props.auto_correct;
 
     let current = move || value_prop.get().unwrap_or_else(|| internal.get());
     let action_disabled = move || disabled_prop.get() || btn_disabled_prop.get();
@@ -157,9 +164,11 @@ pub fn TextFieldWithButton(
         BevelStyle::for_variant_flat(&t_bevel, btn_variant_prop.get(), state)
     };
 
-    let row_height = move || (size_prop.get().scaled_height(desktop, scale) - unit).max(40.0 * scale);
+    let row_height =
+        move || (size_prop.get().scaled_height(desktop, scale) - unit).max(40.0 * scale);
 
     let inp = nsh_core::element::input()
+        .element_ref(&input_ref)
         .flex_1()
         .w_full()
         .h_full()
@@ -176,6 +185,7 @@ pub fn TextFieldWithButton(
         .selection_color(selection_color)
         .disabled(move || disabled_prop.get())
         .readonly(move || readonly_prop.get())
+        .auto_correct(move || auto_correct_prop.get())
         .cursor(move || {
             if disabled_prop.get() {
                 Cursor::NotAllowed
@@ -203,6 +213,11 @@ pub fn TextFieldWithButton(
             cx.emit(TextFieldWithButtonEvent::Submit(SharedString::from(
                 submitted.to_owned(),
             )));
+        })
+        .on_key_down(move |ev: &KeyEvent| {
+            if ev.key == "Escape" {
+                outer_ref.focus();
+            }
         });
 
     let input_box = view()
@@ -310,109 +325,106 @@ pub fn TextFieldWithButton(
     let b_br2 = btn_bevel.clone();
     let b_border = btn_bevel.clone();
 
-    let trailing_button = nsh_base::button()
-        .disabled(action_disabled)
-        .cursor(move || {
-            if action_disabled() {
-                Cursor::NotAllowed
-            } else {
-                Cursor::Pointer
-            }
-        })
-        .accessibility_label(move || btn_label_prop.get())
-        .on_mouse_enter(move |_: &MouseEvent| {
-            if !action_disabled() {
-                btn_hovered.set(true);
-            }
-        })
-        .on_mouse_leave(move |_: &MouseEvent| {
-            btn_hovered.set(false);
-            btn_pressed.set(false);
-        })
-        .on_press_down(move |_: &()| {
-            if !action_disabled() {
-                btn_pressed.set(true);
-            }
-        })
-        .on_press_up(move |_: &()| btn_pressed.set(false))
-        .on_press(move |_: &()| {
-            btn_pressed.set(false);
-            if !action_disabled() {
-                cx.emit(TextFieldWithButtonEvent::Action(current()));
-            }
-        })
-        .child(
-            view()
-                .relative()
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .flex_shrink_0()
-                .h(move || px(row_height()))
-                .ml(px(-unit))
-                .px(move || px(size_prop.get().padding_x(space_step) + unit))
-                .bg(move || b_fill().fill)
-                .border(px(it.border_width))
-                .border_color(move || {
-                    if !action_disabled() && btn_focused.get() {
-                        focus_ring
-                    } else {
-                        b_border().outer_border
-                    }
-                })
-                .on_focus(move |_: &()| {
-                    if !action_disabled() {
-                        btn_focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| btn_focused.set(false))
-                .child(
-                    text(move || btn_label_prop.get())
-                        .text_color(move || b_fg().foreground)
-                        .text_size(move || px(size_prop.get().font_size(body_font, sm_font)))
-                        .line_height(px(20.0 * scale)),
-                )
-                .child(
-                    view()
-                        .absolute()
-                        .top(px(0.0))
-                        .left(px(0.0))
-                        .right(px(0.0))
-                        .h(px(unit))
-                        .pointer_events(PointerEvents::None)
-                        .bg(move || b_tl1().highlight_tl),
-                )
-                .child(
-                    view()
-                        .absolute()
-                        .top(px(0.0))
-                        .bottom(px(0.0))
-                        .left(px(0.0))
-                        .w(px(unit))
-                        .pointer_events(PointerEvents::None)
-                        .bg(move || b_tl2().highlight_tl),
-                )
-                .child(
-                    view()
-                        .absolute()
-                        .bottom(px(0.0))
-                        .left(px(0.0))
-                        .right(px(0.0))
-                        .h(px(unit))
-                        .pointer_events(PointerEvents::None)
-                        .bg(move || b_br1().highlight_br),
-                )
-                .child(
-                    view()
-                        .absolute()
-                        .top(px(0.0))
-                        .bottom(px(0.0))
-                        .right(px(0.0))
-                        .w(px(unit))
-                        .pointer_events(PointerEvents::None)
-                        .bg(move || b_br2().highlight_br),
-                ),
-        );
+    let trailing_button =
+        crate::foundation::bind_component_focus(nsh_base::button(), btn_focused, action_disabled)
+            .disabled(action_disabled)
+            .cursor(move || {
+                if action_disabled() {
+                    Cursor::NotAllowed
+                } else {
+                    Cursor::Pointer
+                }
+            })
+            .accessibility_label(move || btn_label_prop.get())
+            .on_mouse_enter(move |_: &MouseEvent| {
+                if !action_disabled() {
+                    btn_hovered.set(true);
+                }
+            })
+            .on_mouse_leave(move |_: &MouseEvent| {
+                btn_hovered.set(false);
+                btn_pressed.set(false);
+            })
+            .on_press_down(move |_: &()| {
+                if !action_disabled() {
+                    btn_pressed.set(true);
+                }
+            })
+            .on_press_up(move |_: &()| btn_pressed.set(false))
+            .on_press(move |_: &()| {
+                btn_pressed.set(false);
+                if !action_disabled() {
+                    cx.emit(TextFieldWithButtonEvent::Action(current()));
+                }
+            })
+            .child(
+                view()
+                    .relative()
+                    .flex_row()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0()
+                    .h(move || px(row_height()))
+                    .ml(px(-unit))
+                    .px(move || px(size_prop.get().padding_x(space_step) + unit))
+                    .bg(move || b_fill().fill)
+                    .border(px(it.border_width))
+                    .border_color(move || {
+                        if !action_disabled()
+                            && crate::foundation::is_focus_ring_visible(btn_focused)
+                        {
+                            focus_ring
+                        } else {
+                            b_border().outer_border
+                        }
+                    })
+                    .child(
+                        text(move || btn_label_prop.get())
+                            .text_color(move || b_fg().foreground)
+                            .text_size(move || px(size_prop.get().font_size(body_font, sm_font)))
+                            .line_height(px(20.0 * scale)),
+                    )
+                    .child(
+                        view()
+                            .absolute()
+                            .top(px(0.0))
+                            .left(px(0.0))
+                            .right(px(0.0))
+                            .h(px(unit))
+                            .pointer_events(PointerEvents::None)
+                            .bg(move || b_tl1().highlight_tl),
+                    )
+                    .child(
+                        view()
+                            .absolute()
+                            .top(px(0.0))
+                            .bottom(px(0.0))
+                            .left(px(0.0))
+                            .w(px(unit))
+                            .pointer_events(PointerEvents::None)
+                            .bg(move || b_tl2().highlight_tl),
+                    )
+                    .child(
+                        view()
+                            .absolute()
+                            .bottom(px(0.0))
+                            .left(px(0.0))
+                            .right(px(0.0))
+                            .h(px(unit))
+                            .pointer_events(PointerEvents::None)
+                            .bg(move || b_br1().highlight_br),
+                    )
+                    .child(
+                        view()
+                            .absolute()
+                            .top(px(0.0))
+                            .bottom(px(0.0))
+                            .right(px(0.0))
+                            .w(px(unit))
+                            .pointer_events(PointerEvents::None)
+                            .bg(move || b_br2().highlight_br),
+                    ),
+            );
 
     let shake_x = animated_value(0.0);
     let prev_invalid = Cell::new(invalid_prop.get());
@@ -424,35 +436,58 @@ pub fn TextFieldWithButton(
         prev_invalid.set(inv);
     });
 
-    let joined_row = view()
-        .flex_row()
-        .items_center()
-        .w_full()
-        .border(px(unit))
-        .border_color(move || {
-            if !disabled_prop.get() && focused.get() {
-                focus_ring
-            } else {
-                transparent
-            }
-        })
-        .transition_colors()
-        .duration(if reduced { 0.0 } else { DURATION_FOCUS_MS })
-        .ease_out()
-        .bind_translate_x(&shake_x)
-        .on_focus(move |_: &()| {
-            if !disabled_prop.get() {
-                focused.set(true);
-            }
-        })
-        .on_blur(move |_: &()| focused.set(false))
-        .child(input_box)
-        .child(trailing_button);
+    let joined_row = crate::foundation::bind_view_focus(
+        view()
+            .flex_row()
+            .items_center()
+            .w_full()
+            .border(px(unit))
+            .border_color(move || {
+                if !disabled_prop.get()
+                    && (focused.get() || crate::foundation::is_focus_ring_visible(outer_focused))
+                {
+                    focus_ring
+                } else {
+                    transparent
+                }
+            })
+            .transition_colors()
+            .duration(if reduced { 0.0 } else { DURATION_FOCUS_MS })
+            .ease_out()
+            .bind_translate_x(&shake_x)
+            .child(input_box)
+            .child(trailing_button),
+        focused,
+        move || disabled_prop.get(),
+    );
 
     view()
+        .element_ref(&outer_ref)
         .flex_col()
         .w_full()
         .gap(px(space_step))
+        .focusable(move || !disabled_prop.get() && !focused.get())
+        .on_focus(move |_: &()| {
+            if !disabled_prop.get_untracked() && crate::foundation::focus_ring_allowed() {
+                outer_focused.set(true);
+            }
+        })
+        .on_blur(move |_: &()| outer_focused.set(false))
+        .on_key_down(move |ev: &KeyEvent| {
+            if disabled_prop.get_untracked() || focused.get_untracked() {
+                return;
+            }
+            if matches!(ev.key.as_str(), "Enter" | " ") {
+                if readonly_prop.get_untracked() {
+                    if !action_disabled() {
+                        cx.emit(TextFieldWithButtonEvent::Action(current()));
+                    }
+                } else {
+                    outer_focused.set(false);
+                    input_ref.focus();
+                }
+            }
+        })
         .child(when(
             move || label_prop.get().is_some(),
             move || {

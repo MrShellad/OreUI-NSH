@@ -19,11 +19,23 @@ use crate::{
     theme::{OreVariant, theme},
 };
 
+/// Layout direction for [`Tabs`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum TabsOrientation {
+    /// Standard horizontal segmented tab bar (Desktop / Steam Deck top bar, default).
+    #[default]
+    Horizontal,
+    /// Compact vertical navigation rail (icon stacked above short label; ideal for mobile landscape).
+    Vertical,
+}
+
 /// Context shared from [`Tabs`] to descendant [`Tab`] items.
 #[derive(Clone)]
 struct TabsContext {
     active_value: Rc<dyn Fn() -> SharedString>,
     is_disabled: Rc<dyn Fn() -> bool>,
+    size: Size,
+    orientation: TabsOrientation,
     on_select: Rc<dyn Fn(SharedString)>,
 }
 
@@ -72,6 +84,12 @@ pub struct TabsProps {
     /// Disables all tabs in the bar.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// Tab height density aligned to Option B Bedrock 1.27 metrics (`Sm`: 40pt, `Md`: 46pt default matching `Button`/`Select`, `Lg`: 52pt matching `SegmentedControl`).
+    #[prop(default = Size::Md)]
+    pub size: Prop<Size>,
+    /// Layout orientation (`horizontal` [default] | `vertical` stacked rail).
+    #[prop(default)]
+    pub orientation: Prop<TabsOrientation>,
     /// Accessible label for the tab list.
     pub accessibility_label: Prop<Option<SharedString>>,
     /// Tab buttons.
@@ -93,22 +111,34 @@ pub fn Tabs(props: TabsProps, cx: Scope<TabsEvent>) -> impl IntoElement {
     let internal = signal(props.default_value.get());
     let value_prop = props.value;
     let group_disabled = props.is_disabled;
+    let tab_size = props.size.get();
+    let orientation = props.orientation.get();
 
     provide_context(TabsContext {
         active_value: Rc::new(move || value_prop.get().unwrap_or_else(|| internal.get())),
         is_disabled: Rc::new(move || group_disabled.get()),
+        size: tab_size,
+        orientation,
         on_select: Rc::new(move |next: SharedString| {
             internal.set(next.clone());
             cx.emit(TabsEvent::Change(next));
         }),
     });
 
-    let mut bar = nsh_base::tabs()
-        .orientation(Axis::Horizontal)
-        .flex_row()
-        .items_end()
-        .w_full()
-        .pl(px(unit));
+    let mut bar = match orientation {
+        TabsOrientation::Horizontal => nsh_base::tabs()
+            .orientation(Axis::Horizontal)
+            .flex_row()
+            .items_end()
+            .w_full()
+            .pl(px(unit)),
+        TabsOrientation::Vertical => nsh_base::tabs()
+            .orientation(Axis::Vertical)
+            .flex_col()
+            .items_stretch()
+            .w_full()
+            .pt(px(unit)),
+    };
     if let Some(lbl) = props.accessibility_label.get() {
         bar = bar.accessibility_label(lbl);
     }
@@ -149,16 +179,41 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
     let item_disabled = props.is_disabled;
     let value_prop = props.value;
     let count_prop = props.count;
-    let h = Size::Lg.scaled_height(is_desktop(), t.semantic.ui_scale);
+    let tabs_ctx = use_context::<TabsContext>();
+    let tab_size = tabs_ctx.as_ref().map_or(Size::Md, |c| c.size);
+    let orientation = tabs_ctx
+        .as_ref()
+        .map_or(TabsOrientation::Horizontal, |c| c.orientation);
+    let is_vertical = orientation == TabsOrientation::Vertical;
+    let scale = t.semantic.ui_scale;
+    // Option B Bedrock 1.27 tab calibration (aligned 1:1 with `Button`/`Select` visible box height:
+    // `Sm`: 40pt + 14pt font, `Md`: 46pt + 14pt font, `Lg`: 52pt + 16pt font).
+    // Vertical navigation rail stacks icon + short label inside a comfortable 52pt square/tall cell.
+    let base_h = if is_vertical {
+        match tab_size {
+            Size::Sm => 50.0 * scale,
+            Size::Md => 54.0 * scale,
+            Size::Lg => 58.0 * scale,
+        }
+    } else {
+        match tab_size {
+            Size::Sm => 40.0 * scale,
+            Size::Md => 46.0 * scale,
+            Size::Lg => 52.0 * scale,
+        }
+    };
+    let h = if is_desktop() {
+        base_h
+    } else {
+        base_h.max(if is_vertical { 48.0 } else { 44.0 })
+    };
     let unit = t.semantic.unit;
 
-    let tabs_ctx = use_context::<TabsContext>();
     let ctx_sel = tabs_ctx.clone();
     let ctx_dis = tabs_ctx.clone();
 
-    let is_disabled = Rc::new(move || {
-        item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)())
-    });
+    let is_disabled =
+        Rc::new(move || item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)()));
     let is_selected = Rc::new(move || {
         if let Some(explicit) = selected_prop.get() {
             explicit
@@ -192,18 +247,42 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
         }
     });
 
-    let font_size = t.semantic.font_size_body;
-    let pad_x = Size::Md.padding_x(t.semantic.space_step);
-    let pad_y = Size::Md.padding_y(t.semantic.space_step);
+    let font_size = if is_vertical {
+        (11.5 * scale).max(11.0)
+    } else {
+        match tab_size {
+            Size::Sm | Size::Md => t.semantic.font_size_sm,
+            Size::Lg => t.semantic.font_size_body,
+        }
+    };
+    let line_height = if is_vertical {
+        (font_size * 1.2).ceil()
+    } else {
+        (font_size * 1.4).ceil() + unit
+    };
+    let pad_x = if is_vertical {
+        (t.semantic.space_step * 1.0).max(4.0 * scale)
+    } else {
+        (t.semantic.space_step * 2.5).max(8.0 * scale)
+    };
     let ab_lbl = active_bevel.clone();
     let ab_cnt = active_bevel.clone();
-    let label_row = view()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .gap(px(t.semantic.space_step * 2.0))
-        .px(px(pad_x))
-        .py(px(pad_y))
+    let label_base = if is_vertical {
+        view()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(t.semantic.space_step * 0.75))
+            .px(px(pad_x))
+    } else {
+        view()
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .gap(px(t.semantic.space_step * 1.5))
+            .px(px(pad_x))
+    };
+    let label_row = label_base
         .child(props.icon.get().map(Slot::element))
         .children_each(props.children, move |child, _| {
             if child.__is_string() {
@@ -211,6 +290,7 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
                 text("")
                     .text_color(move || ab().foreground)
                     .text_size(px(font_size))
+                    .line_height(px(line_height))
                     .child(child)
                     .into_element()
             } else {
@@ -224,6 +304,7 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
                 text(move || format!("({})", count_prop.get().unwrap_or(0)))
                     .text_color(move || ab().foreground)
                     .text_size(px(font_size))
+                    .line_height(px(line_height))
             },
         ));
 
@@ -299,12 +380,22 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
         .child(when(
             move || s_ind() && !d_ind(),
             move || {
-                view()
-                    .absolute()
-                    .bottom(px(0.0))
-                    .w(relative(0.24))
-                    .h(px(unit))
-                    .bg(focus_color)
+                if is_vertical {
+                    view()
+                        .absolute()
+                        .left(px(0.0))
+                        .w(px(unit))
+                        .h(px(24.0 * scale))
+                        .bg(focus_color)
+                } else {
+                    view()
+                        .absolute()
+                        .bottom(px(0.0))
+                        // Official Bedrock 1.27 fixed indicator width (`2.4rem` = 24pt * ui_scale).
+                        .w(px(24.0 * scale))
+                        .h(px(unit))
+                        .bg(focus_color)
+                }
             },
         ));
 
@@ -328,7 +419,7 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
         .border_r(px(unit))
         .border_b(px(unit))
         .border_color(move || {
-            if !d_brd_lip() && focused.get() {
+            if !d_brd_lip() && crate::foundation::is_focus_ring_visible(focused) {
                 focus_color
             } else {
                 ab12().outer_border
@@ -350,7 +441,7 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
         .border_r(move || px(ab11_r().border_width))
         .border_b(px(0.0))
         .border_color(move || {
-            if !d_brd() && focused.get() {
+            if !d_brd() && crate::foundation::is_focus_ring_visible(focused) {
                 focus_color
             } else {
                 ab13().outer_border
@@ -402,9 +493,15 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
     let s_press = is_selected;
     let d_foc = is_disabled;
 
-    nsh_base::tab()
-        .flex_1()
-        .ml(px(-unit))
+    let base_tab =
+        crate::foundation::bind_component_focus(nsh_base::tab(), focused, move || d_foc());
+    let positioned_tab = if is_vertical {
+        base_tab.w_full().mt(px(-unit))
+    } else {
+        base_tab.flex_1().ml(px(-unit))
+    };
+
+    positioned_tab
         .cursor(move || {
             if d_cur() {
                 Cursor::NotAllowed
@@ -412,7 +509,15 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
                 Cursor::Pointer
             }
         })
-        .z_index(move || if !d_z() && focused.get() { 2 } else if s_z() { 0 } else { 1 })
+        .z_index(move || {
+            if !d_z() && crate::foundation::is_focus_ring_visible(focused) {
+                2
+            } else if s_z() {
+                0
+            } else {
+                1
+            }
+        })
         .disabled(move || d_prop())
         .selected(move || s_prop())
         .on_mouse_enter(move |_: &MouseEvent| {
@@ -439,19 +544,7 @@ pub fn Tab(props: TabProps, cx: Scope<TabEvent>) -> impl IntoElement {
                 activate_press(&tabs_ctx);
             }
         })
-        .child(
-            view()
-                .flex_col()
-                .w_full()
-                .min_h(px(h))
-                .on_focus(move |_: &()| {
-                    if !d_foc() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| focused.set(false))
-                .child(depressed),
-        )
+        .child(view().flex_col().w_full().h(px(h)).child(depressed))
 }
 
 /// Terminal (Cells) representation of [`Tabs`].

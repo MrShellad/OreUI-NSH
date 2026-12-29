@@ -5,7 +5,13 @@
 //! Delegates scrolling to the native `scroll()` backend and overlays an `nsh_base::scrollbar()`
 //! scaled by `ui_scale` with hover darkening and RTL placement support.
 
-use nsh_core::{ScrollbarSetting, prelude::*};
+use std::{cell::Cell, rc::Rc};
+
+use nsh_core::{
+    ScrollbarSetting,
+    element::{ScrollEvent, is_desktop},
+    prelude::*,
+};
 
 use crate::{
     foundation::{BevelState, BevelStyle},
@@ -23,27 +29,118 @@ pub struct ScrollAreaProps {
     /// Whether to show the custom Minecraft Bedrock 3D scrollbar overlay (default `true`).
     #[prop(default = true)]
     pub show_scrollbar: Prop<bool>,
+    /// Optional programmatic vertical scroll offset in points (`>= 0.0`).
+    ///
+    /// Applied on initial mount (waiting for content layout if non-zero) and whenever
+    /// `scroll_y` or `scroll_seq` changes. User scrolling is never fought once applied.
+    pub scroll_y: Prop<Option<f32>>,
+    /// Monotonic sequence counter paired with `scroll_y` so callers can re-trigger a scroll
+    /// command to the same offset (e.g. resetting back to `0.0` after switching tabs).
+    #[prop(default)]
+    pub scroll_seq: Prop<u32>,
     /// Accessibility label for the scroll region.
     pub accessibility_label: Prop<Option<SharedString>>,
     /// Scrollable content.
     pub children: Prop<Children>,
 }
 
+/// Events emitted by [`ScrollArea`].
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum ScrollAreaEvent {
+    /// Emitted when the vertical scroll offset changes meaningfully (`> 0.5pt`).
+    #[args(offset_y)]
+    Scroll(f32),
+}
+
 /// Native-physics scrollable container with Minecraft Bedrock 3D beveled scrollbar.
 #[component]
-pub fn ScrollArea(props: ScrollAreaProps) -> impl IntoElement {
+pub fn ScrollArea(props: ScrollAreaProps, cx: Scope<ScrollAreaEvent>) -> impl IntoElement {
     let t = theme();
     let st = t.component.surface;
-    let show_bar = props.show_scrollbar.get();
+    // Desktop / Steam Deck renders the 20pt Bedrock 3D scrollbar track; mobile touch viewports
+    // rely on direct touch scrolling and skip the permanent 20pt gutter to maximize content width.
+    let show_bar = props.show_scrollbar.get() && is_desktop();
     let bordered_prop = props.bordered;
     let max_h_prop = props.max_height;
+    let scroll_y_prop = props.scroll_y;
+    let scroll_seq_prop = props.scroll_seq;
     let scale = t.semantic.ui_scale;
     let unit = t.semantic.unit;
     let rtl = t.signals.direction == Direction::Rtl;
     let scroll_ref = element_ref();
     let rail_hovered = signal(false);
+    let needs_scroll = signal(false);
 
-    let mut sv = scroll()
+    let pending_restore_y: Rc<Cell<Option<f32>>> = Rc::new(Cell::new(None));
+    let last_emitted_y: Rc<Cell<f32>> = Rc::new(Cell::new(f32::NAN));
+
+    {
+        let pending_restore_y = Rc::clone(&pending_restore_y);
+        let last_emitted_y = Rc::clone(&last_emitted_y);
+        effect(move || {
+            let _seq = scroll_seq_prop.get();
+            if let Some(raw_y) = scroll_y_prop.get() {
+                let target_y = if raw_y.is_finite() {
+                    raw_y.max(0.0)
+                } else {
+                    0.0
+                };
+                pending_restore_y.set(Some(target_y));
+                last_emitted_y.set(f32::NAN);
+                scroll_ref.scroll_to(point(px(0.0), px(target_y)), false);
+            }
+        });
+    }
+
+    {
+        let pending_restore_y = Rc::clone(&pending_restore_y);
+        let last_emitted_y = Rc::clone(&last_emitted_y);
+        watch_scroll(
+            move || scroll_ref.node(),
+            move |e: &ScrollEvent| {
+                let max_scroll = (e.content_size.height.0 - e.size.height.0).max(0.0);
+                let overflows = max_scroll > 1.0;
+                if needs_scroll.get_untracked() != overflows {
+                    needs_scroll.set(overflows);
+                }
+
+                let cur_y = e.offset.y.0.max(0.0);
+
+                if let Some(target_y) = pending_restore_y.get() {
+                    if target_y <= 0.5 {
+                        if cur_y > 1.5 {
+                            scroll_ref.scroll_to(point(px(0.0), px(0.0)), false);
+                            return;
+                        }
+                        pending_restore_y.set(None);
+                    } else {
+                        // On fresh remount, frame 0 may report `content_size <= size` before
+                        // children finish layout. Hold `pending_restore_y` and avoid emitting a
+                        // spurious `0.0` until content actually overflows so we can restore
+                        // accurately without clobbering the caller's saved scroll offset.
+                        if !overflows {
+                            return;
+                        }
+                        let clamped = target_y.min(max_scroll);
+                        pending_restore_y.set(None);
+                        if (cur_y - clamped).abs() > 1.5 {
+                            scroll_ref.scroll_to(point(px(0.0), px(clamped)), false);
+                            return;
+                        }
+                    }
+                }
+
+                let prev_y = last_emitted_y.get();
+                if prev_y.is_nan() || (cur_y - prev_y).abs() > 0.5 {
+                    last_emitted_y.set(cur_y);
+                    cx.emit(ScrollAreaEvent::Scroll(cur_y));
+                }
+            },
+        );
+    }
+
+    let gutter_pt = 20.0 * scale;
+    let sv = scroll()
         .element_ref(&scroll_ref)
         .flex_col()
         .flex_1()
@@ -53,13 +150,21 @@ pub fn ScrollArea(props: ScrollAreaProps) -> impl IntoElement {
         } else {
             ScrollbarSetting::Shown
         })
+        .style_with(move |s| {
+            if show_bar && needs_scroll.get() {
+                if rtl {
+                    s.pl(px(gutter_pt))
+                } else {
+                    s.pr(px(gutter_pt))
+                }
+            } else if rtl {
+                s.pl(px(0.0))
+            } else {
+                s.pr(px(0.0))
+            }
+        })
         .optional_label(props.accessibility_label)
         .child(props.children);
-
-    if show_bar {
-        let gutter = px(20.0 * scale);
-        sv = if rtl { sv.pl(gutter) } else { sv.pr(gutter) };
-    }
 
     let mut wrapper = view()
         .relative()
@@ -86,7 +191,8 @@ pub fn ScrollArea(props: ScrollAreaProps) -> impl IntoElement {
 
         // Official Bedrock 1.27 (`index.css`) scrollbar geometry:
         // 4px `#58585a` track, 12px (`1.2rem`) `#e6e8eb` thumb with 2px `#000000` border
-        // and 4px `#58585a` bottom 3D shadow lip.
+        // and 4px `#58585a` bottom 3D shadow lip. Auto-hides track & thumb completely
+        // whenever content fits without vertical overflow.
         let mut rail = view()
             .absolute()
             .top(px(unit))
@@ -94,6 +200,13 @@ pub fn ScrollArea(props: ScrollAreaProps) -> impl IntoElement {
             .w(px(12.0 * scale))
             .flex_col()
             .items_center()
+            .style_with(move |s| {
+                if needs_scroll.get() {
+                    s.opacity(1.0).pointer_events(PointerEvents::Auto)
+                } else {
+                    s.opacity(0.0).pointer_events(PointerEvents::None)
+                }
+            })
             .on_mouse_enter(move |_: &MouseEvent| rail_hovered.set(true))
             .on_mouse_leave(move |_: &MouseEvent| rail_hovered.set(false))
             .child(

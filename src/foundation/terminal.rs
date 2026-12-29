@@ -134,7 +134,12 @@ impl BoxBorder {
 }
 
 /// Render a deterministic Unicode cell frame for Terminal backend & snapshot testing.
-pub fn render_box(title: Option<&str>, body_lines: &[&str], border: BoxBorder, inner_width: usize) -> String {
+pub fn render_box(
+    title: Option<&str>,
+    body_lines: &[&str],
+    border: BoxBorder,
+    inner_width: usize,
+) -> String {
     let (tl, h, tr, v, bl, br) = border.glyphs();
     let w = inner_width.max(2);
     let mut out = String::new();

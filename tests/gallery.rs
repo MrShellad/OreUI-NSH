@@ -11,7 +11,8 @@ use nsh_testing::Headless;
 fn gallery_tsx_compiles_and_renders_on_desktop_and_mobile() {
     let sets = vec![nsh_base::registry(), nsh_oreui::registry()];
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("gallery/App.tsx");
-    let bundle = nsh_testing::compile_tsx(&entry, &sets).expect("gallery/App.tsx failed to compile");
+    let bundle =
+        nsh_testing::compile_tsx(&entry, &sets).expect("gallery/App.tsx failed to compile");
 
     for os in [Os::Windows, Os::Ios] {
         let mut config = EngineConfig {
@@ -43,7 +44,10 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
 
     // Play Hub demo: verify CalloutBanner + ListItem + InputLegend + Realms DetailedCard + Create World dialog.
     assert!(
-        app.screen().layout("text:Bedrock 1.27 OreUI 规范已对齐").unwrap().is_some(),
+        app.screen()
+            .layout("text:Bedrock 1.27 OreUI 规范已对齐")
+            .unwrap()
+            .is_some(),
         "CalloutBanner must render on Play Hub"
     );
     assert!(
@@ -51,33 +55,63 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
         "InputLegend with Keycap hints must render at bottom of Gallery"
     );
     let world_card = app.screen().layout("text:新世界").unwrap().unwrap();
-    assert!(!world_card.clipped, "Play Hub world cards must not be clipped!");
+    assert!(
+        !world_card.clipped,
+        "Play Hub world cards must not be clipped!"
+    );
 
     app.press("text:Realms").unwrap();
     app.settle();
     assert!(app.screen().layout("text:加入 Realm").unwrap().is_some());
     assert!(
-        app.screen().layout("text:樱花山谷 · 精选模板").unwrap().is_some(),
+        app.screen()
+            .layout("text:樱花山谷 · 精选模板")
+            .unwrap()
+            .is_some(),
         "DetailedCard templates must render on Realms tab"
     );
 
     // Zero Layout Shift verification: "加入 Realm" -> "正在连接..." must keep exact button width/height
     // AND must not shift the neighboring "邀请好友" button horizontally.
-    let join_id_before = app.screen().press_target("text:加入 Realm").unwrap().unwrap();
+    let join_id_before = app
+        .screen()
+        .press_target("text:加入 Realm")
+        .unwrap()
+        .unwrap();
     let invite_id_before = app.screen().press_target("text:邀请好友").unwrap().unwrap();
     let nodes_before = app.screen().layout_nodes();
-    let join_before = nodes_before.iter().find(|n| n.id == join_id_before).unwrap().bounds;
-    let invite_before = nodes_before.iter().find(|n| n.id == invite_id_before).unwrap().bounds;
+    let join_before = nodes_before
+        .iter()
+        .find(|n| n.id == join_id_before)
+        .unwrap()
+        .bounds;
+    let invite_before = nodes_before
+        .iter()
+        .find(|n| n.id == invite_id_before)
+        .unwrap()
+        .bounds;
 
     app.press("text:加入 Realm").unwrap();
     app.settle();
     assert!(app.screen().layout("text:正在连接...").unwrap().is_some());
 
-    let join_id_after = app.screen().press_target("text:正在连接...").unwrap().unwrap();
+    let join_id_after = app
+        .screen()
+        .press_target("text:正在连接...")
+        .unwrap()
+        .unwrap();
     let invite_id_after = app.screen().press_target("text:邀请好友").unwrap().unwrap();
     let nodes_after = app.screen().layout_nodes();
-    let join_after = nodes_after.iter().find(|n| n.id == join_id_after).unwrap().bounds;
-    let invite_after = nodes_after.iter().find(|n| n.id == invite_id_after).unwrap().bounds;
+    let join_after = nodes_after
+        .iter()
+        .find(|n| n.id == join_id_after)
+        .unwrap()
+        .bounds;
+    let invite_after = nodes_after
+        .iter()
+        .find(|n| n.id == invite_id_after)
+        .unwrap()
+        .bounds;
     assert!(
         (join_before.size.width.0 - join_after.size.width.0).abs() <= 0.5
             && (join_before.size.height.0 - join_after.size.height.0).abs() <= 0.5,
@@ -103,6 +137,9 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     app.settle();
     assert!(app.screen().layout("text:立即创建").unwrap().is_some());
     app.press("text:取消").unwrap();
+    app.settle();
+    app.fast_forward(std::time::Duration::from_millis(200))
+        .unwrap();
     app.settle();
 
     // Switch to World Settings demo: SegmentedControl, TextFieldWithButton, Select, Switch, Checkbox, Radio.
@@ -194,7 +231,11 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
         app.screen().layout("text:累计点击: 1").unwrap().is_some(),
         "Clicking HERO BUTTON must increment counter"
     );
-    let sm_id = app.screen().press_target("text:Small (sm)").unwrap().unwrap();
+    let sm_id = app
+        .screen()
+        .press_target("text:Small (sm)")
+        .unwrap()
+        .unwrap();
     let sm_before = app
         .screen()
         .layout_nodes()
@@ -226,7 +267,12 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     // Switch to Overlays & Navigation demo: open Friends Drawer, toggle Accordion twice, and confirm delete dialog.
     app.press("text:弹窗与导航").unwrap();
     app.settle();
-    assert!(app.screen().layout("text:15 Year Party Supplies").unwrap().is_some());
+    assert!(
+        app.screen()
+            .layout("text:15 Year Party Supplies")
+            .unwrap()
+            .is_some()
+    );
     app.press("text:好友抽屉 (3 在线)").unwrap();
     app.settle();
     assert!(
@@ -235,8 +281,19 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     );
     app.press("text:关闭抽屉").unwrap();
     app.settle();
+    // Drawer plays its 220ms reverse slide-out exit animation before unmounting.
+    app.fast_forward(std::time::Duration::from_millis(260))
+        .unwrap();
+    app.settle();
     assert!(
-        app.screen().layout("text:暂无待处理邀请").unwrap().is_some(),
+        app.screen().layout("text:Alex_Builder").unwrap().is_none(),
+        "Drawer must unmount cleanly once its 220ms exit slide animation finishes"
+    );
+    assert!(
+        app.screen()
+            .layout("text:暂无待处理邀请")
+            .unwrap()
+            .is_some(),
         "EmptyState inside empty accordion must render"
     );
     app.press("text:打开引导气泡").unwrap();
@@ -252,7 +309,10 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     app.press("text:已拥有").unwrap();
     app.settle();
     assert!(
-        app.screen().layout("text:15 Year Party Supplies").unwrap().is_some(),
+        app.screen()
+            .layout("text:15 Year Party Supplies")
+            .unwrap()
+            .is_some(),
         "Accordion content must remain mounted after collapsing and re-expanding!"
     );
     app.press("text:删除世界...").unwrap();
@@ -271,7 +331,11 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     let confirm_id = app.screen().press_target("text:确认删除").unwrap().unwrap();
     let cancel_id = app.screen().press_target("text:取消").unwrap().unwrap();
     let dlg_nodes = app.screen().layout_nodes();
-    let confirm_bounds = dlg_nodes.iter().find(|n| n.id == confirm_id).unwrap().bounds;
+    let confirm_bounds = dlg_nodes
+        .iter()
+        .find(|n| n.id == confirm_id)
+        .unwrap()
+        .bounds;
     let cancel_bounds = dlg_nodes.iter().find(|n| n.id == cancel_id).unwrap().bounds;
     assert!(
         cancel_bounds.origin.y.0 >= confirm_bounds.origin.y.0 + confirm_bounds.size.height.0 - 1.0,
@@ -289,8 +353,19 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     );
     app.press("text:确认删除").unwrap();
     app.settle();
+    // Dialog plays its 160ms centered scale-down & scrim fade-out exit before unmounting.
+    app.fast_forward(std::time::Duration::from_millis(200))
+        .unwrap();
+    app.settle();
+    assert!(
+        app.screen()
+            .layout("text:确认删除世界？")
+            .unwrap()
+            .is_none(),
+        "Dialog must unmount cleanly once its 160ms exit animation finishes"
+    );
 
-    // Re-open Dialog a 2nd time to verify lazy children still render cleanly.
+    // Re-open Dialog a 2nd time AFTER full unmount to verify lazy children & description still render cleanly.
     app.press("text:删除世界...").unwrap();
     app.settle();
     assert!(
@@ -302,18 +377,62 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     );
     app.press("text:取消").unwrap();
     app.settle();
+    app.fast_forward(std::time::Duration::from_millis(200))
+        .unwrap();
+    app.settle();
+
+    // Verify official Bedrock Achievement Detail Dialog (start header + leading + split footer).
+    app.press("text:成就详情弹窗").unwrap();
+    app.settle();
+    assert!(
+        app.screen().layout("text:出击时间到！").unwrap().is_some(),
+        "Achievement detail modal body must render"
+    );
+    assert!(
+        app.screen().layout("text:玩家分数").unwrap().is_some(),
+        "Achievement detail modal split metadata footer must render"
+    );
+    app.press("text:设为进行中").unwrap();
+    app.settle();
+    app.fast_forward(std::time::Duration::from_millis(200))
+        .unwrap();
+    app.settle();
+
+    // Verify official Bedrock Headerless Promo Dialog (no header bar, centered CTA).
+    app.press("text:宣传弹窗 (无顶栏)").unwrap();
+    app.settle();
+    assert!(
+        app.screen()
+            .layout("text:Marketplace Pass 订阅现已推出！")
+            .unwrap()
+            .is_some(),
+        "Headerless promo modal content must render"
+    );
+    app.press("text:了解更多").unwrap();
+    app.settle();
+    app.fast_forward(std::time::Duration::from_millis(200))
+        .unwrap();
+    app.settle();
 
     // Switch to Feedback & Data demo: verify ProgressBar, Rating, and DescriptionList/StatItem render.
     app.press("text:反馈与数据").unwrap();
     app.settle();
-    assert!(app.screen().layout("text:正在下载材质包… 59%").unwrap().is_some());
+    assert!(
+        app.screen()
+            .layout("text:正在下载材质包… 59%")
+            .unwrap()
+            .is_some()
+    );
     assert!(
         app.screen().layout("text:玩家分数").unwrap().is_some()
             && app.screen().layout("text:G 10").unwrap().is_some(),
         "DescriptionList & StatItem must render metadata rows"
     );
     assert!(
-        app.screen().layout("text:当前评分: 4.0 ★").unwrap().is_some(),
+        app.screen()
+            .layout("text:当前评分: 4.0 ★")
+            .unwrap()
+            .is_some(),
         "Rating component must render with initial score"
     );
     for btn_sel in ["text:-15%", "text:+15%", "text:重置"] {
@@ -326,7 +445,12 @@ fn gallery_tsx_click_switches_tab_and_toggles_controls() {
     }
     app.press("text:+15%").unwrap();
     app.settle();
-    assert!(app.screen().layout("text:正在下载材质包… 74%").unwrap().is_some());
+    assert!(
+        app.screen()
+            .layout("text:正在下载材质包… 74%")
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[test]

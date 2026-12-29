@@ -72,6 +72,7 @@ pub fn Tag(props: TagProps) -> impl IntoElement {
 
     view()
         .flex_row()
+        .flex_shrink_0()
         .self_start()
         .items_center()
         .justify_center()
@@ -82,9 +83,10 @@ pub fn Tag(props: TagProps) -> impl IntoElement {
         .border_color(border_col)
         .child(
             text(move || label.get())
+                .whitespace_nowrap()
                 .text_color(move || resolve_pair().1)
                 .text_size(px(font_sm))
-                .line_height(px(16.0 * scale))
+                .line_height(px((font_sm * 1.35).ceil().max(18.0 * scale)))
                 .font_weight(FontWeight::BOLD),
         )
 }

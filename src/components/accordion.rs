@@ -35,6 +35,10 @@ pub struct AccordionProps {
     /// Disables expanding / collapsing.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// Pins the accordion header to the top of its enclosing `ScrollArea` while scrolling
+    /// through long expanded lists (default `true`, matching gamepad quick-collapse ergonomics).
+    #[prop(default = true)]
+    pub sticky_header: Prop<bool>,
     /// Collapsible panel content.
     pub children: Prop<Children>,
 }
@@ -62,6 +66,7 @@ pub fn Accordion(props: AccordionProps, cx: Scope<AccordionEvent>) -> impl IntoE
     let title_prop = props.title;
     let count_prop = props.count;
     let disabled_prop = props.is_disabled;
+    let sticky_prop = props.sticky_header;
     let expanded_prop = props.expanded;
     let is_open = move || expanded_prop.get().unwrap_or_else(|| internal.get());
 
@@ -100,9 +105,10 @@ pub fn Accordion(props: AccordionProps, cx: Scope<AccordionEvent>) -> impl IntoE
     let border_disabled = t.semantic.border_disabled;
     let focus_color = t.semantic.border_focus;
     // Official Bedrock 1.27 `Accordion` header metrics (`.f9e8c55b0ca2140b04c3`):
-    // `min-height: 4.4rem` (44pt), `padding-left/right: 1.6rem` (16pt), `neutral80` dark surface.
+    // Exact `4.4rem` (44pt) compact header bar contrasting cleanly against `7.2rem` (72pt)
+    // `ListItem` rows (~1 : 1.64 official ratio), with `1.6rem` (16pt) horizontal padding.
     let pad_x = t.semantic.space_step * 4.0;
-    let pad_y = t.semantic.space_step * 2.5;
+    let pad_y = t.semantic.space_step * 2.0;
     let header_min_h = if is_desktop() {
         44.0_f32 * scale
     } else {
@@ -267,76 +273,85 @@ pub fn Accordion(props: AccordionProps, cx: Scope<AccordionEvent>) -> impl IntoE
                 }),
         );
 
-    let header = nsh_base::button()
-        .disabled(move || disabled_prop.get())
-        .cursor(move || {
-            if disabled_prop.get() {
-                Cursor::NotAllowed
+    let header = crate::foundation::bind_component_focus(nsh_base::button(), focused, move || {
+        disabled_prop.get()
+    })
+    .disabled(move || disabled_prop.get())
+    .cursor(move || {
+        if disabled_prop.get() {
+            Cursor::NotAllowed
+        } else {
+            Cursor::Pointer
+        }
+    })
+    .expanded(move || Some(is_open()))
+    .on_mouse_enter(move |_: &MouseEvent| {
+        if !disabled_prop.get() {
+            hovered.set(true);
+        }
+    })
+    .on_mouse_leave(move |_: &MouseEvent| {
+        hovered.set(false);
+        pressed.set(false);
+    })
+    .on_press_down(move |_: &()| {
+        if !disabled_prop.get() {
+            pressed.set(true);
+        }
+    })
+    .on_press_up(move |_: &()| {
+        pressed.set(false);
+    })
+    .on_press(move |_: &()| {
+        pressed.set(false);
+        if !disabled_prop.get() {
+            let next = !is_open();
+            internal.set(next);
+            cx.emit(AccordionEvent::ExpandedChange(next));
+        }
+    })
+    .child(
+        view()
+            .relative()
+            .z_index(1)
+            .flex_col()
+            .w_full()
+            .min_h(px(header_min_h))
+            .border(px(st.border_width))
+            .border_color(move || {
+                if disabled_prop.get() {
+                    border_disabled
+                } else if crate::foundation::is_focus_ring_visible(focused) {
+                    focus_color
+                } else {
+                    st.border
+                }
+            })
+            .transition_colors()
+            .duration(DURATION_FOCUS_MS)
+            .ease_out()
+            .child(face),
+    );
+
+    let header_box = view()
+        .w_full()
+        .flex_col()
+        .z_index(10)
+        .style_with(move |s| {
+            if sticky_prop.get() && is_open() {
+                s.sticky().top(px(0.0))
             } else {
-                Cursor::Pointer
+                s.relative()
             }
         })
-        .expanded(move || Some(is_open()))
-        .on_mouse_enter(move |_: &MouseEvent| {
-            if !disabled_prop.get() {
-                hovered.set(true);
-            }
-        })
-        .on_mouse_leave(move |_: &MouseEvent| {
-            hovered.set(false);
-            pressed.set(false);
-        })
-        .on_press_down(move |_: &()| {
-            if !disabled_prop.get() {
-                pressed.set(true);
-            }
-        })
-        .on_press_up(move |_: &()| {
-            pressed.set(false);
-        })
-        .on_press(move |_: &()| {
-            pressed.set(false);
-            if !disabled_prop.get() {
-                let next = !is_open();
-                internal.set(next);
-                cx.emit(AccordionEvent::ExpandedChange(next));
-            }
-        })
-        .child(
-            view()
-                .relative()
-                .z_index(1)
-                .flex_col()
-                .w_full()
-                .min_h(px(header_min_h))
-                .border(px(st.border_width))
-                .border_color(move || {
-                    if disabled_prop.get() {
-                        border_disabled
-                    } else if focused.get() {
-                        focus_color
-                    } else {
-                        st.border
-                    }
-                })
-                .transition_colors()
-                .duration(DURATION_FOCUS_MS)
-                .ease_out()
-                .on_focus(move |_: &()| {
-                    if !disabled_prop.get() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| {
-                    focused.set(false);
-                })
-                .child(face),
-        );
+        .child(header);
 
     // Mount `props.children` ONCE and toggle visibility/height reactively so collapsing
     // and re-expanding never triggers `a view places its children once`.
     // Flush shared 2px border seam with header (`mt(-unit)`, zero gap, matching Bedrock `Accordion`).
     let body = view()
+        .relative()
+        .z_index(1)
         .flex_col()
         .w_full()
         .bind_opacity(&body_opacity)
@@ -372,7 +387,7 @@ pub fn Accordion(props: AccordionProps, cx: Scope<AccordionEvent>) -> impl IntoE
             }
         });
 
-    view().flex_col().w_full().child(header).child(body)
+    view().flex_col().w_full().child(header_box).child(body)
 }
 
 /// Terminal (Cells) representation of [`Accordion`].

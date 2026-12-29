@@ -219,8 +219,20 @@ pub fn TableCell(props: TableCellProps) -> impl IntoElement {
         .children_each(props.children, move |child, _| {
             if child.__is_string() {
                 let mut lbl = text("")
-                    .text_color(move || if header_prop.get() { fg_header } else { fg_body })
-                    .text_size(move || px(if header_prop.get() { sm_font } else { body_font }));
+                    .text_color(move || {
+                        if header_prop.get() {
+                            fg_header
+                        } else {
+                            fg_body
+                        }
+                    })
+                    .text_size(move || {
+                        px(if header_prop.get() {
+                            sm_font
+                        } else {
+                            body_font
+                        })
+                    });
                 if header_prop.get() {
                     lbl = lbl.font_weight(FontWeight::BOLD);
                 }

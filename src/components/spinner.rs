@@ -7,21 +7,24 @@
 use nsh_base::terminal::is_terminal;
 use nsh_core::prelude::*;
 
-use crate::theme::theme;
+use crate::{
+    foundation::motion::{SPINNER_TRAIL_ALPHA, play_spinner_block_stepped},
+    theme::theme,
+};
 
 /// Standard Braille spinner frames for Terminal degradation.
 pub const TERMINAL_SPINNER_FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 /// Normalized `(x, y)` positions (`0.0..=1.0`) for the 8 radial pixel blocks (clockwise from top).
-const PIXEL_RING_8: &[(f32, f32, f32)] = &[
-    (0.50, 0.08, 1.00),
-    (0.80, 0.20, 0.85),
-    (0.92, 0.50, 0.70),
-    (0.80, 0.80, 0.55),
-    (0.50, 0.92, 0.40),
-    (0.20, 0.80, 0.28),
-    (0.08, 0.50, 0.18),
-    (0.20, 0.20, 0.12),
+const PIXEL_RING_8: &[(f32, f32)] = &[
+    (0.50, 0.08),
+    (0.80, 0.20),
+    (0.92, 0.50),
+    (0.80, 0.80),
+    (0.50, 0.92),
+    (0.20, 0.80),
+    (0.08, 0.50),
+    (0.20, 0.20),
 ];
 
 /// Props for [`Spinner`].
@@ -58,19 +61,20 @@ pub fn Spinner(props: SpinnerProps) -> impl IntoElement {
     let block = (side * 0.20).max(t.semantic.unit * 2.0);
     let base_col = t.semantic.text_primary;
 
-    let mut ring = view()
-        .relative()
-        .w(px(side))
-        .h(px(side))
-        .label(move || {
-            label_prop
-                .get()
-                .unwrap_or_else(|| SharedString::from("Loading"))
-        });
+    let mut ring = view().relative().w(px(side)).h(px(side)).label(move || {
+        label_prop
+            .get()
+            .unwrap_or_else(|| SharedString::from("Loading"))
+    });
 
-    for &(nx, ny, alpha) in PIXEL_RING_8 {
-        let a = if reduced { 0.75 } else { alpha };
-        let col = crate::theme::primitive::with_alpha(base_col, a);
+    for (idx, &(nx, ny)) in PIXEL_RING_8.iter().enumerate() {
+        let init_alpha = if reduced {
+            0.75
+        } else {
+            SPINNER_TRAIL_ALPHA[(8 - idx) % 8]
+        };
+        let block_opacity = animated_value(init_alpha);
+        play_spinner_block_stepped(&block_opacity, idx, reduced);
         let x = nx * side - block * 0.5;
         let y = ny * side - block * 0.5;
         ring = ring.child(
@@ -80,7 +84,8 @@ pub fn Spinner(props: SpinnerProps) -> impl IntoElement {
                 .top(px(y))
                 .w(px(block))
                 .h(px(block))
-                .bg(col),
+                .bg(base_col)
+                .bind_opacity(&block_opacity),
         );
     }
 

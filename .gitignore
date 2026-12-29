@@ -1,7 +1,139 @@
-/target
-/gallery-gpu/target
-Cargo.lock
-/gallery-gpu/Cargo.lock
-*.swp
-.DS_Store
+# ==============================================================================
+# Project-specific exclusions
+# ==============================================================================
+/docs/
 
+# ==============================================================================
+# Sensitive files, secrets & credentials
+# ==============================================================================
+.env
+.env.*
+!.env.example
+!.env.template
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+*.der
+*.secret
+*.secrets
+*credentials*.json
+*secret*.json
+id_rsa*
+id_ed25519*
+.npmrc
+.pypirc
+.netrc
+
+# ==============================================================================
+# Rust & Cargo
+# ==============================================================================
+/target/
+/gallery-gpu/target/
+**/target/
+Cargo.lock
+**/*.rs.bk
+*.pdb
+*.profraw
+*.profdata
+
+# ==============================================================================
+# Native Shell (nsh), Node & TypeScript
+# ==============================================================================
+.nsh/
+node_modules/
+dist/
+build/
+out/
+.cache/
+.turbo/
+*.tsbuildinfo
+.npm/
+.pnpm-store/
+.yarn/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ==============================================================================
+# Logs, temporary files, backups, coverage & crash dumps
+# ==============================================================================
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*~
+*.swp
+*.swo
+*.swn
+*.dmp
+*.stackdump
+*.pid
+*.seed
+*.pid.lock
+tmp/
+temp/
+coverage/
+*.lcov
+lcov.info
+*.sqlite
+*.sqlite3
+*.db
+
+# ==============================================================================
+# Operating System junk files
+# ==============================================================================
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Linux
+.directory
+.Trash-*
+.fuse_hidden*
+.nfs*
+
+# ==============================================================================
+# IDEs, Editors & local tool configs
+# ==============================================================================
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.fleet/
+.zed/
+*.sublime-project
+*.sublime-workspace
+.claude/settings.local.json
+.cursor/
+.aider*

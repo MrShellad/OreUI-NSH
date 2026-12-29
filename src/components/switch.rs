@@ -3,7 +3,7 @@
 //! Full 5-state reactive loop matching Minecraft Bedrock Edition:
 //! - **Normal**: Recessed `I`/`O` track + oversized 3D Secondary square thumb.
 //! - **Hovered**: Thumb face deepens (`GRAY_40`) for higher specular bevel contrast.
-//! - **Focused**: Crisp `2px` white Focus Ring tightly wrapping the 3D square thumb (`2px` gap).
+//! - **Focused**: Crisp `2px` white Focus Ring tightly wrapping the entire switch (`0px` gap).
 //! - **Pressed**: Thumb face depresses (`GRAY_50`).
 //! - **Disabled**: Light-gray flat track + gray border + dimmed `I`/`O` + flat gray thumb.
 //! - Supports `ui_scale` (`GUI Scale`), reactive `is_disabled`, and `Direction::Rtl` mirroring.
@@ -32,6 +32,11 @@ pub struct SwitchProps {
     /// Disables user interaction.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// Marks the switch as invalid (applies danger border & native `nsh-base 0.11` invalid A11y state).
+    #[prop(default)]
+    pub is_invalid: Prop<bool>,
+    /// Optional validation error message rendered below the switch when `is_invalid` is `true`.
+    pub error_message: Prop<Option<SharedString>>,
     /// Accessible label when no text children are provided.
     pub accessibility_label: Prop<Option<SharedString>>,
     /// Optional label content beside the switch.
@@ -58,6 +63,8 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
 
     let checked_prop = props.checked;
     let disabled_prop = props.is_disabled;
+    let invalid_prop = props.is_invalid;
+    let err_prop = props.error_message;
     let is_on = move || checked_prop.get().unwrap_or_else(|| internal.get());
 
     let scale = t.semantic.ui_scale;
@@ -102,6 +109,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
     let track_hi_br = it.track_highlight_overlay_br;
     let transparent = crate::theme::primitive::TRANSPARENT;
     let border_disabled = t.semantic.border_disabled;
+    let border_invalid = it.border_invalid;
     let border_default = it.border;
     let text_disabled = t.semantic.text_disabled;
     let primary_fg = t.semantic.primary.fg;
@@ -113,7 +121,7 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
     let s_disabled = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Disabled);
 
     let thumb_bevel = move || {
-        if disabled_prop.get() {
+        let mut b = if disabled_prop.get() {
             s_disabled
         } else if pressed.get() {
             s_press
@@ -121,40 +129,43 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
             s_hover
         } else {
             s_rest
+        };
+        if !disabled_prop.get() && invalid_prop.get() {
+            b.outer_border = border_invalid;
         }
+        b
     };
-    let is_focused = move || !disabled_prop.get() && focused.get();
+    let is_focused =
+        move || !disabled_prop.get() && crate::foundation::is_focus_ring_visible(focused);
 
     // Bottom-aligned: thumb and track share the exact same bottom edge; thumb stands taller on top.
     // Driven on the UI thread by `thumb_x` + `thumb_sx` for 1:1 Bedrock 1.27 stepped rebound.
+    // The focus ring wraps the entire `switch_control` frame, so the thumb itself omits an inner ring.
     let thumb = view()
         .absolute()
         .bottom(px(0.0))
         .left(px(0.0))
-        .w(px(thumb_w + ring_pad * 2.0))
-        .h(px(thumb_h + ring_pad * 2.0))
+        .w(px(thumb_w))
+        .h(px(thumb_h))
         .pointer_events(PointerEvents::None)
         .bind_translate_x(&thumb_x)
         .bind_transform(TransformKind::ScaleX, &thumb_sx)
         .child(ore_bevel_box_reactive(
             thumb_bevel,
-            is_focused,
-            t.semantic.border_focus,
-            unit,
+            || false,
+            transparent,
+            0.0,
             view(),
         ));
 
     // Official Bedrock 1.27 `I` glyph (`0.2rem × 1.2rem` = `1u × 6u`) centered in exposed ON window.
-    let pixel_i = view()
-        .w(px(unit))
-        .h(px(unit * 6.0))
-        .bg(move || {
-            if disabled_prop.get() {
-                text_disabled
-            } else {
-                primary_fg
-            }
-        });
+    let pixel_i = view().w(px(unit)).h(px(unit * 6.0)).bg(move || {
+        if disabled_prop.get() {
+            text_disabled
+        } else {
+            primary_fg
+        }
+    });
     let pixel_i_wrap = if rtl {
         view().ml(px(unit)).child(pixel_i)
     } else {
@@ -368,6 +379,8 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         .border_color(move || {
             if disabled_prop.get() {
                 border_disabled
+            } else if invalid_prop.get() {
+                border_invalid
             } else {
                 border_default
             }
@@ -377,24 +390,47 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
         .ease_out()
         .child(track_inner);
 
-    let switch_control = view()
+    let focus_ring = t.semantic.border_focus;
+    let switch_body = view()
         .relative()
         .flex_row()
         .items_end()
-        .w(px(track_w + ring_pad * 2.0))
-        .h(px(thumb_h + ring_pad * 2.0))
-        .px(px(ring_pad))
-        .pb(px(ring_pad))
+        .w(px(track_w))
+        .h(px(thumb_h))
         .child(track)
         .child(thumb);
+
+    let switch_control = view()
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .w(px(track_w + ring_pad * 2.0))
+        .h(px(thumb_h + ring_pad * 2.0))
+        .border(px(ring_pad))
+        .border_color(move || {
+            if is_focused() {
+                focus_ring
+            } else {
+                transparent
+            }
+        })
+        .transition_colors()
+        .duration(DURATION_FOCUS_MS)
+        .ease_out()
+        .child(switch_body);
 
     let text_primary = t.semantic.text_primary;
     let text_muted = t.semantic.text_muted;
     let font_size = t.semantic.font_size_body;
+    let sm_font = t.semantic.font_size_sm;
 
-    let mut base = nsh_base::switch()
+    let mut base =
+        crate::foundation::bind_component_focus(nsh_base::switch(), focused, move || {
+            disabled_prop.get()
+        })
         .checked(is_on)
         .disabled(move || disabled_prop.get())
+        .invalid(move || invalid_prop.get())
         .cursor(move || {
             if disabled_prop.get() {
                 Cursor::NotAllowed
@@ -430,34 +466,42 @@ pub fn Switch(props: SwitchProps, cx: Scope<SwitchEvent>) -> impl IntoElement {
 
     base.child(
         view()
-            .flex_row()
-            .items_center()
-            .gap(px(t.semantic.space_step * 2.0))
-            .on_focus(move |_: &()| {
-                if !disabled_prop.get() {
-                    focused.set(true);
-                }
-            })
-            .on_blur(move |_: &()| focused.set(false))
-            .child(switch_control)
-                .children_each(props.children, move |child, _| {
-                    if child.__is_string() {
-                        text("")
-                            .text_color(move || {
-                                if disabled_prop.get() {
-                                    text_muted
-                                } else {
-                                    text_primary
-                                }
-                            })
-                            .text_size(px(font_size))
-                            .child(child)
-                            .into_element()
-                    } else {
-                        child.into_element()
-                    }
-                }),
-        )
+            .flex_col()
+            .gap(px(t.semantic.space_step))
+            .child(
+                view()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(t.semantic.space_step * 2.0))
+                    .child(switch_control)
+                    .children_each(props.children, move |child, _| {
+                        if child.__is_string() {
+                            text("")
+                                .text_color(move || {
+                                    if disabled_prop.get() {
+                                        text_muted
+                                    } else {
+                                        text_primary
+                                    }
+                                })
+                                .text_size(px(font_size))
+                                .child(child)
+                                .into_element()
+                        } else {
+                            child.into_element()
+                        }
+                    }),
+            )
+            .child(when(
+                move || invalid_prop.get() && err_prop.get().is_some(),
+                move || {
+                    text(move || err_prop.get().unwrap_or_default())
+                        .text_color(border_invalid)
+                        .text_size(px(sm_font))
+                        .line_height(px(20.0 * scale))
+                },
+            )),
+    )
 }
 
 /// Terminal (Cells) representation of [`Switch`].

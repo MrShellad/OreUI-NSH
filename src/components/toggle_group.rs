@@ -214,9 +214,8 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
     let ctx_dis = tg_ctx.clone();
     let ctx_size = tg_ctx.clone();
 
-    let is_disabled = Rc::new(move || {
-        item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)())
-    });
+    let is_disabled =
+        Rc::new(move || item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)()));
     let is_selected = Rc::new(move || {
         if let Some(explicit) = selected_prop.get() {
             explicit
@@ -227,12 +226,7 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
             false
         }
     });
-    let resolved_size = Rc::new(move || {
-        ctx_size
-            .as_ref()
-            .map(|c| (c.size)())
-            .unwrap_or(Size::Sm)
-    });
+    let resolved_size = Rc::new(move || ctx_size.as_ref().map(|c| (c.size)()).unwrap_or(Size::Sm));
 
     let hovered = signal(false);
     let pressed = signal(false);
@@ -240,15 +234,26 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
 
     let b_rest = BevelStyle::for_variant(&t, OreVariant::Neutral, BevelState::Rest);
     let b_hover = BevelStyle::for_variant(&t, OreVariant::Neutral, BevelState::Hover);
-    let b_selected = BevelStyle::for_variant(&t, OreVariant::Primary, BevelState::Pressed);
+    let b_press = BevelStyle::for_variant(&t, OreVariant::Neutral, BevelState::Pressed);
+    let b_selected_rest = BevelStyle::for_variant_flat(&t, OreVariant::Primary, BevelState::Rest);
+    let b_selected_hover = BevelStyle::for_variant_flat(&t, OreVariant::Primary, BevelState::Hover);
+    let b_selected_press = BevelStyle::for_variant(&t, OreVariant::Primary, BevelState::Pressed);
     let b_disabled = BevelStyle::for_variant(&t, OreVariant::Neutral, BevelState::Disabled);
     let d_ab = is_disabled.clone();
     let s_ab = is_selected.clone();
     let active_bevel = Rc::new(move || {
         if d_ab() {
             b_disabled
-        } else if s_ab() || pressed.get() {
-            b_selected
+        } else if s_ab() {
+            if pressed.get() {
+                b_selected_press
+            } else if hovered.get() {
+                b_selected_hover
+            } else {
+                b_selected_rest
+            }
+        } else if pressed.get() {
+            b_press
         } else if hovered.get() {
             b_hover
         } else {
@@ -349,7 +354,7 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
         .bg(move || ab10().shadow_lip)
         .border(move || px(ab11().border_width))
         .border_color(move || {
-            if !d_brd() && focused.get() {
+            if !d_brd() && crate::foundation::is_focus_ring_visible(focused) {
                 focus_color
             } else {
                 ab12().outer_border
@@ -361,7 +366,7 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
     let s_ty = is_selected.clone();
     let d_ty = is_disabled.clone();
     let rest_ty = b_rest.translate_y;
-    let sel_ty = b_selected.translate_y;
+    let sel_ty = b_press.translate_y;
     let depressed = view()
         .flex_1()
         .flex_col()
@@ -384,7 +389,7 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
     let d_chg = is_disabled.clone();
     let d_foc = is_disabled;
 
-    nsh_base::toggle()
+    crate::foundation::bind_component_focus(nsh_base::toggle(), focused, move || d_foc())
         .ml(px(-unit))
         .cursor(move || {
             if d_cur() {
@@ -393,7 +398,15 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
                 Cursor::Pointer
             }
         })
-        .z_index(move || if !d_z() && focused.get() { 2 } else if s_z() { 0 } else { 1 })
+        .z_index(move || {
+            if !d_z() && crate::foundation::is_focus_ring_visible(focused) {
+                2
+            } else if s_z() {
+                0
+            } else {
+                1
+            }
+        })
         .pressed(move || s_prop())
         .disabled(move || d_prop())
         .on_mouse_enter(move |_: &MouseEvent| {
@@ -425,12 +438,6 @@ pub fn ToggleItem(props: ToggleItemProps, cx: Scope<ToggleItemEvent>) -> impl In
             view()
                 .flex_col()
                 .min_h(move || px(sz_minh().scaled_height(desktop, scale)))
-                .on_focus(move |_: &()| {
-                    if !d_foc() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| focused.set(false))
                 .child(depressed),
         )
 }

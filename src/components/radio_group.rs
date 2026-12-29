@@ -23,6 +23,7 @@ use crate::{
 struct RadioGroupContext {
     active_value: Rc<dyn Fn() -> Option<SharedString>>,
     is_disabled: Rc<dyn Fn() -> bool>,
+    is_invalid: Rc<dyn Fn() -> bool>,
     on_select: Rc<dyn Fn(SharedString)>,
 }
 
@@ -68,6 +69,11 @@ pub struct RadioGroupProps {
     /// Disables all radio items.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// Marks the entire radio group invalid (`nsh-base 0.11` native invalid A11y + danger borders).
+    #[prop(default)]
+    pub is_invalid: Prop<bool>,
+    /// Optional validation error message rendered below the radio group when `is_invalid` is `true`.
+    pub error_message: Prop<Option<SharedString>>,
     /// Accessibility label for the radio group.
     pub accessibility_label: Prop<Option<SharedString>>,
     /// Radio items.
@@ -89,17 +95,23 @@ pub fn RadioGroup(props: RadioGroupProps, cx: Scope<RadioGroupEvent>) -> impl In
     let internal = signal(props.default_value.get());
     let value_prop = props.value;
     let disabled_prop = props.is_disabled;
+    let invalid_prop = props.is_invalid;
+    let err_prop = props.error_message;
+    let border_invalid = t.component.input.border_invalid;
+    let sm_font = t.semantic.font_size_sm;
+    let scale = t.semantic.ui_scale;
 
     provide_context(RadioGroupContext {
         active_value: Rc::new(move || value_prop.get().or_else(|| internal.get())),
         is_disabled: Rc::new(move || disabled_prop.get()),
+        is_invalid: Rc::new(move || invalid_prop.get()),
         on_select: Rc::new(move |next: SharedString| {
             internal.set(Some(next.clone()));
             cx.emit(RadioGroupEvent::Change(next));
         }),
     });
 
-    let mut group = nsh_base::radio_group();
+    let mut group = nsh_base::radio_group().invalid(move || invalid_prop.get());
     if let Some(label) = props.accessibility_label.get() {
         group = group.accessibility_label(label);
     }
@@ -108,7 +120,16 @@ pub fn RadioGroup(props: RadioGroupProps, cx: Scope<RadioGroupEvent>) -> impl In
         view()
             .flex_col()
             .gap(px(t.semantic.space_step * 2.0))
-            .child(props.children),
+            .child(props.children)
+            .child(when(
+                move || invalid_prop.get() && err_prop.get().is_some(),
+                move || {
+                    text(move || err_prop.get().unwrap_or_default())
+                        .text_color(border_invalid)
+                        .text_size(px(sm_font))
+                        .line_height(px(20.0 * scale))
+                },
+            )),
     )
 }
 
@@ -127,6 +148,9 @@ pub struct RadioProps {
     /// Disables this specific radio option.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// Marks this radio option invalid (auto-inherits from parent [`RadioGroup::is_invalid`]).
+    #[prop(default)]
+    pub is_invalid: Prop<bool>,
     /// Label content.
     pub children: Prop<Children>,
 }
@@ -146,6 +170,7 @@ pub fn Radio(props: RadioProps, cx: Scope<RadioEvent>) -> impl IntoElement {
     let it = t.component.input;
     let selected_prop = props.is_selected;
     let item_disabled = props.is_disabled;
+    let item_invalid = props.is_invalid;
     let variant_prop = props.variant;
     let desc_prop = props.description;
     let value_prop = props.value;
@@ -153,10 +178,12 @@ pub fn Radio(props: RadioProps, cx: Scope<RadioEvent>) -> impl IntoElement {
     let rg_ctx = use_context::<RadioGroupContext>();
     let ctx_sel = rg_ctx.clone();
     let ctx_dis = rg_ctx.clone();
+    let ctx_inv = rg_ctx.clone();
 
-    let is_disabled = Rc::new(move || {
-        item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)())
-    });
+    let is_disabled =
+        Rc::new(move || item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)()));
+    let is_invalid =
+        Rc::new(move || item_invalid.get() || ctx_inv.as_ref().is_some_and(|c| (c.is_invalid)()));
     let is_selected = Rc::new(move || {
         if let Some(explicit) = selected_prop.get() {
             explicit
@@ -219,7 +246,11 @@ pub fn Radio(props: RadioProps, cx: Scope<RadioEvent>) -> impl IntoElement {
     let unchecked_hover = it.radio_unchecked_hover_bg;
     let unchecked_press = it.radio_unchecked_press_bg;
     let radio_dis_bg = it.radio_disabled_bg;
+    let inv_brd = is_invalid.clone();
+    let inv_base = is_invalid;
+
     let border_default = it.border;
+    let border_invalid = it.border_invalid;
     let border_disabled = t.semantic.border_disabled;
     let focus_ring = t.semantic.border_focus;
     let transparent = crate::theme::primitive::TRANSPARENT;
@@ -346,6 +377,8 @@ pub fn Radio(props: RadioProps, cx: Scope<RadioEvent>) -> impl IntoElement {
         .border_color(move || {
             if d_brd() {
                 border_disabled
+            } else if inv_brd() {
+                border_invalid
             } else {
                 border_default
             }
@@ -428,9 +461,10 @@ pub fn Radio(props: RadioProps, cx: Scope<RadioEvent>) -> impl IntoElement {
             },
         ));
 
-    nsh_base::radio()
+    crate::foundation::bind_component_focus(nsh_base::radio(), focused, move || d_foc())
         .checked(move || s_base())
         .disabled(move || d_base())
+        .invalid(move || inv_base())
         .cursor(move || {
             if d_cur() {
                 Cursor::NotAllowed
@@ -474,7 +508,7 @@ pub fn Radio(props: RadioProps, cx: Scope<RadioEvent>) -> impl IntoElement {
                 .gap(px(space_step * 4.0))
                 .border(px(unit))
                 .border_color(move || {
-                    if !d_foc_ring() && focused.get() {
+                    if !d_foc_ring() && crate::foundation::is_focus_ring_visible(focused) {
                         focus_ring
                     } else {
                         transparent
@@ -483,12 +517,6 @@ pub fn Radio(props: RadioProps, cx: Scope<RadioEvent>) -> impl IntoElement {
                 .transition_colors()
                 .duration(if reduced { 0.0 } else { DURATION_FOCUS_MS })
                 .ease_out()
-                .on_focus(move |_: &()| {
-                    if !d_foc() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| focused.set(false))
                 .child(
                     view()
                         .flex_row()

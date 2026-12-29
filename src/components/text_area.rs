@@ -46,6 +46,9 @@ pub struct TextAreaProps {
     pub is_invalid: Prop<bool>,
     /// Optional maximum character count (`Unicode` scalar values).
     pub max_length: Prop<Option<u32>>,
+    /// Enables platform spell-check / auto-correction (default `true`).
+    #[prop(default = true)]
+    pub auto_correct: Prop<bool>,
     /// Accessibility label.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -65,6 +68,9 @@ pub fn TextArea(props: TextAreaProps, cx: Scope<TextAreaEvent>) -> impl IntoElem
     let it = t.component.input;
     let internal = signal(props.default_value.get());
     let focused = signal(false);
+    let outer_focused = signal(false);
+    let outer_ref = element_ref();
+    let input_ref = element_ref();
 
     let label_prop = props.label;
     let desc_prop = props.description;
@@ -77,6 +83,7 @@ pub fn TextArea(props: TextAreaProps, cx: Scope<TextAreaEvent>) -> impl IntoElem
     let required_prop = props.is_required;
     let invalid_prop = props.is_invalid;
     let max_len_prop = props.max_length;
+    let auto_correct_prop = props.auto_correct;
 
     let current = move || value_prop.get().unwrap_or_else(|| internal.get());
 
@@ -105,6 +112,7 @@ pub fn TextArea(props: TextAreaProps, cx: Scope<TextAreaEvent>) -> impl IntoElem
     let sm_font = t.semantic.font_size_sm;
 
     let mut inp = nsh_core::element::input()
+        .element_ref(&input_ref)
         .multiline(true)
         .flex_1()
         .w_full()
@@ -121,6 +129,7 @@ pub fn TextArea(props: TextAreaProps, cx: Scope<TextAreaEvent>) -> impl IntoElem
         .selection_color(selection_color)
         .disabled(move || disabled_prop.get())
         .readonly(move || readonly_prop.get())
+        .auto_correct(move || auto_correct_prop.get())
         .cursor(move || {
             if disabled_prop.get() {
                 Cursor::NotAllowed
@@ -143,6 +152,11 @@ pub fn TextArea(props: TextAreaProps, cx: Scope<TextAreaEvent>) -> impl IntoElem
             let shared = SharedString::from(next.to_owned());
             internal.set(shared.clone());
             cx.emit(TextAreaEvent::Change(shared));
+        })
+        .on_key_down(move |ev: &KeyEvent| {
+            if ev.key == "Escape" {
+                outer_ref.focus();
+            }
         });
 
     if let Some(max_len) = max_len_prop.get() {
@@ -203,9 +217,26 @@ pub fn TextArea(props: TextAreaProps, cx: Scope<TextAreaEvent>) -> impl IntoElem
         .child(inp);
 
     view()
+        .element_ref(&outer_ref)
         .flex_col()
         .w_full()
         .gap(px(space_step))
+        .focusable(move || !disabled_prop.get() && !focused.get())
+        .on_focus(move |_: &()| {
+            if !disabled_prop.get_untracked() && crate::foundation::focus_ring_allowed() {
+                outer_focused.set(true);
+            }
+        })
+        .on_blur(move |_: &()| outer_focused.set(false))
+        .on_key_down(move |ev: &KeyEvent| {
+            if disabled_prop.get_untracked() || focused.get_untracked() {
+                return;
+            }
+            if matches!(ev.key.as_str(), "Enter" | " ") {
+                outer_focused.set(false);
+                input_ref.focus();
+            }
+        })
         .child(when(
             move || label_prop.get().is_some(),
             move || {
@@ -236,26 +267,25 @@ pub fn TextArea(props: TextAreaProps, cx: Scope<TextAreaEvent>) -> impl IntoElem
                     ))
             },
         ))
-        .child(
+        .child(crate::foundation::bind_view_focus(
             view()
                 .flex_col()
                 .w_full()
                 .border(px(unit))
                 .border_color(move || {
-                    if !disabled_prop.get() && focused.get() {
+                    if !disabled_prop.get()
+                        && (focused.get()
+                            || crate::foundation::is_focus_ring_visible(outer_focused))
+                    {
                         focus_ring
                     } else {
                         transparent
                     }
                 })
-                .on_focus(move |_: &()| {
-                    if !disabled_prop.get() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| focused.set(false))
                 .child(control_box),
-        )
+            focused,
+            move || disabled_prop.get(),
+        ))
         .child(when(
             move || desc_prop.get().is_some(),
             move || {

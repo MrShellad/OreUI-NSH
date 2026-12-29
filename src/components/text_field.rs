@@ -61,6 +61,9 @@ pub struct TextFieldProps {
     /// Shows an inline `✕` clear button when non-empty and editable.
     #[prop(default)]
     pub clearable: Prop<bool>,
+    /// Enables platform spell-check / auto-correction (`nsh 0.11` default `true`; auto-disabled when `is_password` is `true`).
+    #[prop(default = true)]
+    pub auto_correct: Prop<bool>,
     /// Optional leading slot (e.g. search icon).
     pub prefix: Prop<Option<Slot>>,
     /// Optional trailing slot (e.g. action badge).
@@ -87,6 +90,9 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
     let it = t.component.input;
     let internal = signal(props.default_value.get());
     let focused = signal(false);
+    let outer_focused = signal(false);
+    let outer_ref = element_ref();
+    let input_ref = element_ref();
 
     let disabled_prop = props.is_disabled;
     let readonly_prop = props.is_read_only;
@@ -95,6 +101,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
     let invalid_prop = props.is_invalid;
     let max_len_prop = props.max_length;
     let clearable_prop = props.clearable;
+    let auto_correct_prop = props.auto_correct;
     let label_prop = props.label;
     let desc_prop = props.description;
     let err_prop = props.error_message;
@@ -147,6 +154,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
     let clear_pressed = signal(false);
 
     let mut inp = nsh_core::element::input()
+        .element_ref(&input_ref)
         .flex_1()
         .w_full()
         .h_full()
@@ -173,6 +181,7 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
             }
         })
         .masked(move || password_prop.get())
+        .auto_correct(move || !password_prop.get() && auto_correct_prop.get())
         .text_color(move || {
             if disabled_prop.get() {
                 fg_disabled
@@ -191,6 +200,11 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
             cx.emit(TextFieldEvent::Submit(SharedString::from(
                 submitted.to_owned(),
             )));
+        })
+        .on_key_down(move |ev: &KeyEvent| {
+            if ev.key == "Escape" {
+                outer_ref.focus();
+            }
         });
 
     if let Some(max_len) = max_len_prop.get() {
@@ -298,9 +312,26 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
         .child(props.suffix.get().map(Slot::element));
 
     view()
+        .element_ref(&outer_ref)
         .flex_col()
         .w_full()
         .gap(px(space_step))
+        .focusable(move || !disabled_prop.get() && !focused.get())
+        .on_focus(move |_: &()| {
+            if !disabled_prop.get_untracked() && crate::foundation::focus_ring_allowed() {
+                outer_focused.set(true);
+            }
+        })
+        .on_blur(move |_: &()| outer_focused.set(false))
+        .on_key_down(move |ev: &KeyEvent| {
+            if disabled_prop.get_untracked() || focused.get_untracked() {
+                return;
+            }
+            if matches!(ev.key.as_str(), "Enter" | " ") {
+                outer_focused.set(false);
+                input_ref.focus();
+            }
+        })
         .child(when(
             move || label_prop.get().is_some(),
             move || {
@@ -331,13 +362,16 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                     ))
             },
         ))
-        .child(
+        .child(crate::foundation::bind_view_focus(
             view()
                 .flex_col()
                 .w_full()
                 .border(px(unit))
                 .border_color(move || {
-                    if !disabled_prop.get() && focused.get() {
+                    if !disabled_prop.get()
+                        && (focused.get()
+                            || crate::foundation::is_focus_ring_visible(outer_focused))
+                    {
                         focus_ring
                     } else {
                         transparent
@@ -347,16 +381,10 @@ pub fn TextField(props: TextFieldProps, cx: Scope<TextFieldEvent>) -> impl IntoE
                 .duration(if reduced { 0.0 } else { DURATION_FOCUS_MS })
                 .ease_out()
                 .bind_translate_x(&shake_x)
-                .on_focus(move |_: &()| {
-                    if !disabled_prop.get() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| {
-                    focused.set(false);
-                })
                 .child(control_box),
-        )
+            focused,
+            move || disabled_prop.get(),
+        ))
         .child(when(
             move || desc_prop.get().is_some(),
             move || {

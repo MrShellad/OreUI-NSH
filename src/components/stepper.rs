@@ -267,67 +267,62 @@ pub fn Stepper(props: StepperProps, cx: Scope<StepperEvent>) -> impl IntoElement
             s_rest
         }
     };
-    let dec_btn = nsh_base::button()
-        .disabled(dec_disabled)
-        .cursor(move || {
-            if dec_disabled() {
-                Cursor::NotAllowed
-            } else {
-                Cursor::Pointer
-            }
-        })
-        .accessibility_label(SharedString::from("Decrease"))
-        .on_mouse_enter(move |_: &MouseEvent| {
-            if !dec_disabled() {
-                dec_hov.set(true);
-            }
-        })
-        .on_mouse_leave(move |_: &MouseEvent| {
-            dec_hov.set(false);
-            dec_prs.set(false);
-        })
-        .on_press_down(move |_: &()| {
-            if !dec_disabled() {
-                dec_prs.set(true);
-            }
-        })
-        .on_press_up(move |_: &()| dec_prs.set(false))
-        .on_press(move |_: &()| {
-            dec_prs.set(false);
-            if !dec_disabled()
-                && let Some(next) = current_state().decrement()
-            {
-                apply_next(next);
-            }
-        })
-        .child(
-            view()
-                .w(move || px(ctrl_h()))
-                .h(move || px(ctrl_h()))
-                .flex_col()
-                .on_focus(move |_: &()| {
-                    if !dec_disabled() {
-                        dec_foc.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| dec_foc.set(false))
-                .child(ore_bevel_box_reactive(
-                    dec_bevel,
-                    move || dec_foc.get(),
-                    focus_ring,
-                    unit,
-                    pixel_minus(
-                        move || {
-                            if dec_disabled() {
-                                s_disabled.foreground
-                            } else {
-                                s_rest.foreground
-                            }
-                        },
+    let dec_btn =
+        crate::foundation::bind_component_focus(nsh_base::button(), dec_foc, dec_disabled)
+            .disabled(dec_disabled)
+            .cursor(move || {
+                if dec_disabled() {
+                    Cursor::NotAllowed
+                } else {
+                    Cursor::Pointer
+                }
+            })
+            .accessibility_label(SharedString::from("Decrease"))
+            .on_mouse_enter(move |_: &MouseEvent| {
+                if !dec_disabled() {
+                    dec_hov.set(true);
+                }
+            })
+            .on_mouse_leave(move |_: &MouseEvent| {
+                dec_hov.set(false);
+                dec_prs.set(false);
+            })
+            .on_press_down(move |_: &()| {
+                if !dec_disabled() {
+                    dec_prs.set(true);
+                }
+            })
+            .on_press_up(move |_: &()| dec_prs.set(false))
+            .on_press(move |_: &()| {
+                dec_prs.set(false);
+                if !dec_disabled()
+                    && let Some(next) = current_state().decrement()
+                {
+                    apply_next(next);
+                }
+            })
+            .child(
+                view()
+                    .w(move || px(ctrl_h()))
+                    .h(move || px(ctrl_h()))
+                    .flex_col()
+                    .child(ore_bevel_box_reactive(
+                        dec_bevel,
+                        move || crate::foundation::is_focus_ring_visible(dec_foc),
+                        focus_ring,
                         unit,
-                    ),
-                )),
-        );
+                        pixel_minus(
+                            move || {
+                                if dec_disabled() {
+                                    s_disabled.foreground
+                                } else {
+                                    s_rest.foreground
+                                }
+                            },
+                            unit,
+                        ),
+                    )),
+            );
 
     let inc_hov = signal(false);
     let inc_prs = signal(false);
@@ -343,67 +338,62 @@ pub fn Stepper(props: StepperProps, cx: Scope<StepperEvent>) -> impl IntoElement
             s_rest
         }
     };
-    let inc_btn = nsh_base::button()
-        .disabled(inc_disabled)
-        .cursor(move || {
-            if inc_disabled() {
-                Cursor::NotAllowed
-            } else {
-                Cursor::Pointer
-            }
-        })
-        .accessibility_label(SharedString::from("Increase"))
-        .on_mouse_enter(move |_: &MouseEvent| {
-            if !inc_disabled() {
-                inc_hov.set(true);
-            }
-        })
-        .on_mouse_leave(move |_: &MouseEvent| {
-            inc_hov.set(false);
-            inc_prs.set(false);
-        })
-        .on_press_down(move |_: &()| {
-            if !inc_disabled() {
-                inc_prs.set(true);
-            }
-        })
-        .on_press_up(move |_: &()| inc_prs.set(false))
-        .on_press(move |_: &()| {
-            inc_prs.set(false);
-            if !inc_disabled()
-                && let Some(next) = current_state().increment()
-            {
-                apply_next(next);
-            }
-        })
-        .child(
-            view()
-                .w(move || px(ctrl_h()))
-                .h(move || px(ctrl_h()))
-                .flex_col()
-                .on_focus(move |_: &()| {
-                    if !inc_disabled() {
-                        inc_foc.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| inc_foc.set(false))
-                .child(ore_bevel_box_reactive(
-                    inc_bevel,
-                    move || inc_foc.get(),
-                    focus_ring,
-                    unit,
-                    pixel_plus(
-                        move || {
-                            if inc_disabled() {
-                                s_disabled.foreground
-                            } else {
-                                s_rest.foreground
-                            }
-                        },
+    let inc_btn =
+        crate::foundation::bind_component_focus(nsh_base::button(), inc_foc, inc_disabled)
+            .disabled(inc_disabled)
+            .cursor(move || {
+                if inc_disabled() {
+                    Cursor::NotAllowed
+                } else {
+                    Cursor::Pointer
+                }
+            })
+            .accessibility_label(SharedString::from("Increase"))
+            .on_mouse_enter(move |_: &MouseEvent| {
+                if !inc_disabled() {
+                    inc_hov.set(true);
+                }
+            })
+            .on_mouse_leave(move |_: &MouseEvent| {
+                inc_hov.set(false);
+                inc_prs.set(false);
+            })
+            .on_press_down(move |_: &()| {
+                if !inc_disabled() {
+                    inc_prs.set(true);
+                }
+            })
+            .on_press_up(move |_: &()| inc_prs.set(false))
+            .on_press(move |_: &()| {
+                inc_prs.set(false);
+                if !inc_disabled()
+                    && let Some(next) = current_state().increment()
+                {
+                    apply_next(next);
+                }
+            })
+            .child(
+                view()
+                    .w(move || px(ctrl_h()))
+                    .h(move || px(ctrl_h()))
+                    .flex_col()
+                    .child(ore_bevel_box_reactive(
+                        inc_bevel,
+                        move || crate::foundation::is_focus_ring_visible(inc_foc),
+                        focus_ring,
                         unit,
-                    ),
-                )),
-        );
+                        pixel_plus(
+                            move || {
+                                if inc_disabled() {
+                                    s_disabled.foreground
+                                } else {
+                                    s_rest.foreground
+                                }
+                            },
+                            unit,
+                        ),
+                    )),
+            );
 
     // Recessed center value readout aligned with outer button inner frame (subtracts 1u focus ring top/bottom).
     let readout = view()
@@ -481,7 +471,7 @@ pub fn Stepper(props: StepperProps, cx: Scope<StepperEvent>) -> impl IntoElement
         .focusable(true)
         .border(px(unit))
         .border_color(move || {
-            if !disabled_prop.get() && focused.get() {
+            if !disabled_prop.get() && crate::foundation::is_focus_ring_visible(focused) {
                 focus_ring
             } else {
                 transparent
@@ -493,7 +483,7 @@ pub fn Stepper(props: StepperProps, cx: Scope<StepperEvent>) -> impl IntoElement
         .bind_translate_x(&shake_x)
         .optional_label(props.accessibility_label)
         .on_focus(move |_: &()| {
-            if !disabled_prop.get() {
+            if !disabled_prop.get() && crate::foundation::focus_ring_allowed() {
                 focused.set(true);
             }
         })

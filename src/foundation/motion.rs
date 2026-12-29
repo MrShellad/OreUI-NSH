@@ -31,6 +31,8 @@ pub const DURATION_EXPAND_MS: f32 = 225.0;
 pub const DURATION_SWITCH_MS: f32 = 250.0;
 /// Modal / overlay scrim fade (`transition: opacity 275ms ease-out`).
 pub const DURATION_OVERLAY_MS: f32 = 275.0;
+/// Modal centered scale-down & scrim fade-out exit (`160ms ease-in`).
+pub const DURATION_MODAL_EXIT_MS: f32 = 160.0;
 /// Slider track click / keyboard step overshoot (`transition-duration: 300ms`).
 pub const DURATION_SLIDER_MS: f32 = 300.0;
 /// Toast notification entrance (`transition-duration: 300ms`).
@@ -39,6 +41,10 @@ pub const DURATION_TOAST_MS: f32 = 300.0;
 pub const DURATION_BUBBLE_MS: f32 = 350.0;
 /// Drawer slide-in (`animation: ... 0.4s forwards`).
 pub const DURATION_DRAWER_MS: f32 = 400.0;
+/// Drawer slide-out exit (`220ms` crisp ease-in departure).
+pub const DURATION_DRAWER_EXIT_MS: f32 = 220.0;
+/// OreUI 8-block pixel Spinner stepped chase loop (`8 × 110ms = 880ms`).
+pub const DURATION_SPINNER_MS: f32 = 880.0;
 /// Pixel Skeleton stepped pulse loop duration (`1200ms` 4-step loop).
 pub const DURATION_SKELETON_MS: f32 = 1200.0;
 
@@ -48,14 +54,18 @@ pub const DURATION_SKELETON_MS: f32 = 1200.0;
 
 /// Official `Switch` pixel-stepped timing (`animation-timing-function: step-start`).
 pub const EASING_STEP_START: Easing = Easing::Steps(1, StepPosition::JumpStart);
+/// Pixel-stepped hold timing (`steps(1, end)` — holds each frame cleanly until next tick).
+pub const EASING_STEP_END: Easing = Easing::Steps(1, StepPosition::JumpEnd);
 /// Official spring bounce curve (`cubic-bezier(0.34, 1.56, 0.64, 1)` — Accordion expand & Bubble pop).
 pub const EASING_SPRING_BOUNCE: Easing = Easing::Bezier(0.34, 1.56, 0.64, 1.0);
 /// Official Slider overshoot curve (`cubic-bezier(0.39, 1.34, 0.66, 1.02)`).
 pub const EASING_SLIDER_OVERSHOOT: Easing = Easing::Bezier(0.39, 1.34, 0.66, 1.02);
 /// Official Drawer slide overshoot curve (`cubic-bezier(0.11, 1.2, 0.32, 1)`).
 pub const EASING_DRAWER_SLIDE: Easing = Easing::Bezier(0.11, 1.2, 0.32, 1.0);
-/// Official ease-out cubic curve (`cubic-bezier(0.215, 0.61, 0.355, 1)` — Toast / Drawer).
+/// Official ease-out cubic curve (`cubic-bezier(0.215, 0.61, 0.355, 1)` — Toast / Drawer enter).
 pub const EASING_EASE_OUT_CUBIC: Easing = Easing::Bezier(0.215, 0.61, 0.355, 1.0);
+/// Snappy ease-in cubic curve (`cubic-bezier(0.55, 0.055, 0.675, 0.19)` — Drawer exit).
+pub const EASING_EASE_IN_CUBIC: Easing = Easing::Bezier(0.55, 0.055, 0.675, 0.19);
 
 /// Official Bedrock 1.27 spring bounce Bézier control points for declarative `.ease_bezier(...)`.
 pub const BEZIER_SPRING_BOUNCE: (f32, f32, f32, f32) = (0.34, 1.56, 0.64, 1.0);
@@ -203,22 +213,36 @@ pub fn play_fade_in(opacity: &AnimatedValue, duration_ms: f32, reduced_motion: b
     let _ = opacity.timing(1.0, duration_ms, Easing::EaseOut);
 }
 
-/// Play centered Modal (`Dialog`) entrance strictly from the window center (`scale: 0.85 -> 1.0`
+/// Play centered Modal (`Dialog`) entrance strictly from the window center (`scale: 0.90 -> 1.0`
 /// + `opacity: 0.0 -> 1.0`, zero vertical/horizontal drift).
-pub fn play_modal_center_pop(
-    opacity: &AnimatedValue,
-    scale: &AnimatedValue,
-    reduced_motion: bool,
-) {
+pub fn play_modal_center_pop(opacity: &AnimatedValue, scale: &AnimatedValue, reduced_motion: bool) {
     if reduced_motion {
         opacity.set(1.0);
         scale.set(1.0);
         return;
     }
     opacity.set(0.0);
-    scale.set(0.85);
+    scale.set(0.90);
     let _ = opacity.timing(1.0, DURATION_EXPAND_MS, Easing::EaseOut);
     let _ = scale.timing(1.0, DURATION_OVERLAY_MS, EASING_SPRING_BOUNCE);
+}
+
+/// Play centered Modal (`Dialog`) reverse exit (`scale: -> 0.94` + `opacity: -> 0.0`, `160ms ease-in`).
+pub fn play_modal_center_exit(
+    scrim_opacity: &AnimatedValue,
+    panel_opacity: &AnimatedValue,
+    panel_scale: &AnimatedValue,
+    reduced_motion: bool,
+) {
+    if reduced_motion {
+        scrim_opacity.set(0.0);
+        panel_opacity.set(0.0);
+        panel_scale.set(0.94);
+        return;
+    }
+    let _ = scrim_opacity.timing(0.0, DURATION_MODAL_EXIT_MS, Easing::EaseIn);
+    let _ = panel_opacity.timing(0.0, DURATION_MODAL_EXIT_MS, Easing::EaseIn);
+    let _ = panel_scale.timing(0.94, DURATION_MODAL_EXIT_MS, EASING_EASE_IN_CUBIC);
 }
 
 /// Play the official Bedrock 1.27 `Bubble` pop-in (`350ms cubic-bezier(0.34, 1.56, 0.64, 1)`).
@@ -235,7 +259,12 @@ pub fn play_bubble_pop(opacity: &AnimatedValue, scale: &AnimatedValue, reduced_m
 }
 
 /// Play the official Bedrock 1.27 `Drawer` slide-in (`400ms` from edge offset to `0`).
-pub fn play_drawer_slide(offset: &AnimatedValue, from: f32, bottom_sheet: bool, reduced_motion: bool) {
+pub fn play_drawer_slide(
+    offset: &AnimatedValue,
+    from: f32,
+    bottom_sheet: bool,
+    reduced_motion: bool,
+) {
     if reduced_motion {
         offset.set(0.0);
         return;
@@ -247,6 +276,22 @@ pub fn play_drawer_slide(offset: &AnimatedValue, from: f32, bottom_sheet: bool, 
         EASING_EASE_OUT_CUBIC
     };
     let _ = offset.timing(0.0, DURATION_DRAWER_MS, easing);
+}
+
+/// Play the `Drawer` reverse slide-out and backdrop fade-out (`220ms ease-in`).
+pub fn play_drawer_exit(
+    scrim_opacity: &AnimatedValue,
+    offset: &AnimatedValue,
+    to: f32,
+    reduced_motion: bool,
+) {
+    if reduced_motion {
+        scrim_opacity.set(0.0);
+        offset.set(to);
+        return;
+    }
+    let _ = scrim_opacity.timing(0.0, DURATION_DRAWER_EXIT_MS, Easing::EaseIn);
+    let _ = offset.timing(to, DURATION_DRAWER_EXIT_MS, EASING_EASE_IN_CUBIC);
 }
 
 /// Play the official Bedrock 1.27 `Toast` entrance (`300ms easeOutCubic` slide + fade).
@@ -290,6 +335,50 @@ pub fn play_accordion_motion(
         let _ = opacity.timing(0.0, DURATION_COLLAPSE_MS, Easing::Linear);
         let _ = translate_y.timing(-offset_y, DURATION_COLLAPSE_MS, Easing::Linear);
     }
+}
+
+/// Graduated opacity trail for the 8-block clockwise pixel [`crate::Spinner`].
+pub const SPINNER_TRAIL_ALPHA: [f32; 8] = [1.00, 0.85, 0.70, 0.55, 0.40, 0.28, 0.18, 0.12];
+
+/// Compute the 8-step clockwise opacity sequence for pixel block `block_index` (`0..8`)
+/// so the bright head advances one block clockwise every `110ms` while keeping all blocks
+/// strictly axis-aligned (zero diagonal aliasing).
+pub fn spinner_block_trail(block_index: usize) -> [f32; 8] {
+    let mut seq = [0.0_f32; 8];
+    for (step, slot) in seq.iter_mut().enumerate() {
+        let dist_behind_head = (step + 8 - (block_index % 8)) % 8;
+        *slot = SPINNER_TRAIL_ALPHA[dist_behind_head];
+    }
+    seq
+}
+
+/// Start an infinite UI-thread 8-step clockwise pixel chase on one [`crate::Spinner`] block.
+/// Snaps to static `0.75` opacity when `reduced_motion` is active.
+pub fn play_spinner_block_stepped(
+    opacity: &AnimatedValue,
+    block_index: usize,
+    reduced_motion: bool,
+) {
+    if reduced_motion {
+        opacity.set(0.75);
+        return;
+    }
+    let seq = spinner_block_trail(block_index);
+    let timing = KeyframeTiming::new(DURATION_SPINNER_MS)
+        .easing(EASING_STEP_END)
+        .infinite();
+    let frames = [
+        Keyframe::at(0.0 / 8.0, seq[0]).ease(EASING_STEP_END),
+        Keyframe::at(1.0 / 8.0, seq[1]).ease(EASING_STEP_END),
+        Keyframe::at(2.0 / 8.0, seq[2]).ease(EASING_STEP_END),
+        Keyframe::at(3.0 / 8.0, seq[3]).ease(EASING_STEP_END),
+        Keyframe::at(4.0 / 8.0, seq[4]).ease(EASING_STEP_END),
+        Keyframe::at(5.0 / 8.0, seq[5]).ease(EASING_STEP_END),
+        Keyframe::at(6.0 / 8.0, seq[6]).ease(EASING_STEP_END),
+        Keyframe::at(7.0 / 8.0, seq[7]).ease(EASING_STEP_END),
+        Keyframe::at(1.0, seq[0]).ease(EASING_STEP_END),
+    ];
+    let _ = opacity.keyframes(frames, timing);
 }
 
 /// Start an infinite UI-thread 4-step pixel-art opacity pulse for `Skeleton` placeholders

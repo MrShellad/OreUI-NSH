@@ -37,7 +37,9 @@ pub fn mix_srgb(a: Color, b: Color, ratio: f32) -> Color {
 
 /// Return a color with its alpha channel multiplied by `alpha` (`0.0..=1.0`).
 pub fn with_alpha(c: Color, alpha: f32) -> Color {
-    let a = ((((c.0 & 0xff) as f32) * alpha.clamp(0.0, 1.0)).round().clamp(0.0, 255.0)) as u32;
+    let a = ((((c.0 & 0xff) as f32) * alpha.clamp(0.0, 1.0))
+        .round()
+        .clamp(0.0, 255.0)) as u32;
     Color((c.0 & 0xffff_ff00) | a)
 }
 

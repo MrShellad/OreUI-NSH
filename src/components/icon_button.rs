@@ -7,7 +7,10 @@
 use nsh_core::{element::is_desktop, prelude::*};
 
 use crate::{
-    foundation::{BevelState, BevelStyle, Size, format_focus_cell, ore_bevel_box_reactive},
+    foundation::{
+        BevelState, BevelStyle, Size, bind_component_focus, format_focus_cell,
+        ore_bevel_box_reactive,
+    },
     theme::{OreVariant, theme},
 };
 
@@ -61,7 +64,20 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<IconButtonEvent>) -> impl In
     let desktop = is_desktop();
     let scale = t.semantic.ui_scale;
     let unit = t.semantic.unit;
-    let side_fn = move || size_prop.get().scaled_height(desktop, scale) + unit * 4.0;
+    // Match `Button`'s exact Option B Bedrock 1.27 outer heights (`44 / 50 / 56pt` incl. 4pt
+    // focus ring) so an `IconButton` placed beside a `Button` of the same `Size` aligns 0pt flush.
+    let side_fn = move || {
+        let base = match size_prop.get() {
+            Size::Sm => 44.0 * scale,
+            Size::Md => 50.0 * scale,
+            Size::Lg => 56.0 * scale,
+        };
+        if desktop {
+            base
+        } else {
+            base.max(crate::foundation::MIN_TOUCH_TARGET_PT)
+        }
+    };
     let slop = if desktop {
         0.0
     } else {
@@ -84,7 +100,7 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<IconButtonEvent>) -> impl In
         };
         BevelStyle::for_variant(&t_bevel, variant_prop.get(), state)
     };
-    let is_focused = move || !disabled() && focused.get();
+    let is_focused = move || !disabled() && crate::foundation::is_focus_ring_visible(focused);
 
     let b_fg = active_bevel.clone();
     let content = view()
@@ -104,7 +120,7 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<IconButtonEvent>) -> impl In
             }
         });
 
-    nsh_base::button()
+    bind_component_focus(nsh_base::button(), focused, disabled)
         .disabled(disabled)
         .cursor(move || {
             if disabled_prop.get() {
@@ -145,12 +161,6 @@ pub fn IconButton(props: IconButtonProps, cx: Scope<IconButtonEvent>) -> impl In
                 .flex_col()
                 .w(move || px(side_fn()))
                 .h(move || px(side_fn()))
-                .on_focus(move |_: &()| {
-                    if !disabled() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| focused.set(false))
                 .child(ore_bevel_box_reactive(
                     active_bevel,
                     is_focused,

@@ -19,13 +19,22 @@ export type CodeInputMode = "numeric" | "alphanumeric";
 /** Surface elevation variant for `Container`. */
 export type ContainerVariant = "surface" | "raised" | "sunken" | "deep";
 
-/** Footer button arrangement for `Dialog`. */
-export type DialogFooterLayout = "stacked" | "inline";
+/** Footer bar layout & chrome style for `Dialog`. */
+export type DialogFooterLayout = "stacked" | "inline" | "split";
+
+/** Header title alignment for `Dialog`. */
+export type DialogHeaderAlign = "center" | "start";
+
+/** Semantic ARIA / platform role for `Dialog` (matching NSH 0.11 `Dialog`). */
+export type DialogRole = "dialog" | "alertDialog";
+
+/** Official Bedrock 1.27 modal width presets (scaled uniformly by `ui_scale`). */
+export type DialogSize = "sm" | "md" | "lg";
 
 /** Orientation of `Divider`. */
 export type DividerOrientation = "horizontal" | "vertical";
 
-/** Edge from which `Drawer` slides in. */
+/** Edge from which `Drawer` slides in and exits back toward. */
 export type DrawerSide = "right" | "left" | "bottom";
 
 /** Placement mode for `Navigation`. */
@@ -37,6 +46,9 @@ export type OreVariant = "hero" | "primary" | "secondary" | "neutral" | "danger"
 /** The side of the anchor an overlay goes on (`placement`), as `gpui-base`'s `Placement`. */
 export type Placement = "top" | "bottom" | "left" | "right";
 
+/** Semantic color tone for `ProgressBar`. */
+export type ProgressBarTone = "neutral" | "primary" | "info" | "warning" | "danger";
+
 /** Standard semantic size enum (`'sm' | 'md' | 'lg'` in TSX). */
 export type Size = "sm" | "md" | "lg";
 
@@ -45,6 +57,9 @@ export type SkeletonVariant = "rect" | "text" | "avatar";
 
 /** Horizontal cell content alignment in `TableCell`. */
 export type TableAlign = "start" | "center" | "end";
+
+/** Layout direction for `Tabs`. */
+export type TabsOrientation = "horizontal" | "vertical";
 
 /** Semantic tone for `Tag`. */
 export type TagTone = "neutral" | "primary" | "success" | "info" | "warning" | "danger" | "realms";
@@ -66,6 +81,8 @@ export interface AccordionProps extends ComponentHostProps {
   defaultExpanded?: boolean;
   /** Disables expanding / collapsing. */
   isDisabled?: boolean;
+  /** Pins the accordion header to the top of its enclosing `ScrollArea` while scrolling through long expanded lists (default `true`, matching gamepad quick-collapse ergonomics). */
+  stickyHeader?: boolean;
   /** Collapsible panel content. */
   children?: JSX.Element;
   /** Emitted when expanded state toggles. */
@@ -160,6 +177,8 @@ export interface ButtonProps extends Omit<ComponentHostProps, "accessibilityLabe
   isSelected?: boolean;
   /** Optional minimum button width in points (scaled by `ui_scale`) to keep width identical across dynamic label/state changes (e.g. `"加入 Realm"` <-> `"正在连接..."`). */
   minWidth?: number | null;
+  /** Stretches the button to fill 100% of its parent container width (Bedrock OreUI standard for standalone single-row action buttons). */
+  fullWidth?: boolean;
   /** Renders flat OreUI pressable without bottom 4px 3D lip (`pressable_*` vs `pressable_elevated_*`). */
   flat?: boolean;
   /** Optional leading slot (e.g. icon). */
@@ -350,7 +369,7 @@ export declare const DescriptionList: ((props: DescriptionListProps) => JSX.Elem
 export interface DetailedCardProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
   /** Card heading title. */
   title: string;
-  /** Optional secondary subtitle (e.g., author, mode, date). */
+  /** Optional secondary subtitle (e.g., edition, loader, mode, date). */
   subtitle?: string | null;
   /** Optional body description line. */
   description?: string | null;
@@ -362,43 +381,65 @@ export interface DetailedCardProps extends Omit<ComponentHostProps, "accessibili
   media?: JSX.Element;
   /** Optional top-right overlay badge slot over media (e.g. `Tag`). */
   badge?: JSX.Element;
-  /** Optional footer action slot (`detailedCardAdditionalAction`). */
+  /** Optional bottom-left persistent overlay tag over media (e.g. version & loader pill). */
+  mediaTag?: JSX.Element;
+  /** Optional separated footer action slot (`detailedCardAdditionalAction`), rendered as a non-nested sibling below the primary pressable card body. */
   footer?: JSX.Element;
   /** Accessible label override (defaults to `title`). */
   accessibilityLabel?: string | null;
   /** Extra body content inside the card. */
   children?: JSX.Element;
-  /** Emitted when the card is activated via pointer or keyboard. */
+  /** Emitted when the card's primary area is activated via pointer or keyboard/gamepad. */
   onPress?: () => void;
 }
 
 /** Official Bedrock 1.27 interactive media card (`detailedCard`). */
 export declare const DetailedCard: ((props: DetailedCardProps) => JSX.Element);
 
-export interface DialogProps extends ComponentHostProps {
+export interface DialogProps extends Omit<ComponentHostProps, "accessibilityLabel" | "accessibilityDescription" | "role"> {
   /** Whether the dialog is currently open (controlled). */
   open?: boolean | null;
   /** Initial open state when uncontrolled. */
   defaultOpen?: boolean;
-  /** Dialog heading title. */
+  /** Dialog heading title (omit along with `leading` for headerless Promo / Hero modals). */
   title?: string | null;
-  /** Footer layout (`stacked` = 1 full-width button per row for gamepad navigation [default], `inline` = horizontal row). */
+  /** Optional concise body description rendered with OreUI body typography and exposed as `accessibilityDescription` to screen readers. */
+  description?: string | null;
+  /** Optional leading header slot (e.g. pixel lock badge or icon tile). */
+  leading?: JSX.Element;
+  /** Header alignment (`center` [default] | `start`). */
+  headerAlign?: DialogHeaderAlign;
+  /** Whether to show the procedural pixel-art `✕` close button in the header (default `true`). */
+  showCloseButton?: boolean;
+  /** Preset dialog width (`sm` = 380pt, `md` = 476pt [official Bedrock default], `lg` = 600pt). */
+  size?: DialogSize;
+  /** Optional explicit maximum dialog width in points (scaled by `ui_scale`; overrides `size`). */
+  maxWidth?: number | null;
+  /** Accessibility role (`dialog` [default] | `alertDialog` for destructive confirmations). */
+  role?: DialogRole;
+  /** Footer layout (`stacked` [default] | `inline` | `split`). */
   footerLayout?: DialogFooterLayout;
-  /** Optional footer action slot (e.g. Confirm / Cancel buttons). */
+  /** Removes default body padding so split pinned-header + flush `ScrollArea` layouts clip cleanly against the modal's top header and bottom footer seams (default `false`). */
+  bodyFlush?: boolean;
+  /** Optional footer action / metadata slot. */
   footer?: JSX.Element;
-  /** Whether pressing `Esc` (or Android back) closes the dialog. */
+  /** Whether opening gives keyboard focus to the first focusable control (default `true`). */
+  autoFocus?: boolean;
+  /** Whether pressing `Esc` (or Android back) closes the dialog (default `true`). */
   closeOnEscape?: boolean;
-  /** Whether clicking the scrim backdrop closes the dialog. */
+  /** Whether clicking the dimmed scrim backdrop closes the dialog (default `true`). */
   closeOnBackdropPress?: boolean;
-  /** Maximum dialog panel width in points (scaled by `ui_scale`). */
-  maxWidth?: number;
+  /** Accessible dialog label override (defaults to `title`). */
+  accessibilityLabel?: string | null;
+  /** Accessible dialog description override (defaults to `description`). */
+  accessibilityDescription?: string | null;
   /** Dialog body content (created lazily on each opening so repeated open/close never fails). */
   children?: JSX.Element;
   /** Emitted when open state changes (`Esc`, scrim tap, close button). */
   onOpenChange?: (event: { open: boolean }) => void;
 }
 
-/** OreUI semantic modal dialog with native Focus Trap, `Esc` & scrim dismiss, and `ui_scale`. */
+/** Official Minecraft Bedrock 1.27 modal dialog with 3-zone layered bevel chrome, procedural pixel-art close button, bidirectional center-pop animation, native NSH 0.11 Focus Trap, `AlertDialog` role support, and `ui_scale` scaling. */
 export declare const Dialog: ((props: DialogProps) => JSX.Element);
 
 export interface DividerProps extends ComponentHostProps {
@@ -418,14 +459,20 @@ export interface DrawerProps extends Omit<ComponentHostProps, "accessibilityLabe
   side?: DrawerSide;
   /** Drawer header title. */
   title?: string | null;
+  /** Optional inline header content rendered alongside `title` (e.g. queue telemetry badges & actions). */
+  headerExtra?: JSX.Element;
   /** Optional drawer width in points (for `left` / `right` drawers; default `380.0`, scaled by `ui_scale`). */
   width?: number;
+  /** Optional top clearance offset in points so the drawer and scrim dock cleanly below a custom desktop title bar without covering window caption buttons (default `0.0`). */
+  topOffset?: number;
   /** Whether pressing `Esc` closes the drawer. */
   closeOnEscape?: boolean;
   /** Whether clicking the dimmed backdrop closes the drawer. */
   closeOnOutsideClick?: boolean;
   /** Optional footer action slot. */
   footer?: JSX.Element;
+  /** When `true`, removes default outer body padding so custom Bedrock drawers can stretch scrollable wells edge-to-edge down to the bottom of the viewport. */
+  flushBody?: boolean;
   /** Accessible label override (defaults to `title`). */
   accessibilityLabel?: string | null;
   /** Drawer body content (lazily instantiated per opening so repeated toggles never fail). */
@@ -434,7 +481,7 @@ export interface DrawerProps extends Omit<ComponentHostProps, "accessibilityLabe
   onOpenChange?: (event: { open: boolean }) => void;
 }
 
-/** Official Bedrock 1.27 modal slide-over `Drawer` with native Focus Trap and scrim backdrop. */
+/** Official Bedrock 1.27 modal slide-over `Drawer` with native Focus Trap, scrim backdrop, directional slide-in / slide-out animations, and optional `header_extra` / `footer` slots. */
 export declare const Drawer: ((props: DrawerProps) => JSX.Element);
 
 export interface EmptyStateProps extends ComponentHostProps {
@@ -470,6 +517,8 @@ export interface FilterBarProps extends Omit<ComponentHostProps, "accessibilityL
   resultCount?: string | null;
   /** Disables the search input. */
   isDisabled?: boolean;
+  /** Enables platform spell-check / auto-correction (default `false` for search queries & filters). */
+  autoCorrect?: boolean;
   /** Optional trailing controls slot (e.g. Sort/Filter `Button` or `Select`). */
   trailing?: JSX.Element;
   /** Accessible label for the search field. */
@@ -534,6 +583,8 @@ export interface ListItemProps extends Omit<ComponentHostProps, "accessibilityLa
   description?: string | null;
   /** Marks the row as currently selected / active. */
   isSelected?: boolean;
+  /** Fills the selected row with the semantic primary accent ramp and high-contrast foreground text instead of only showing the thin left accent bar. */
+  selectedAccent?: boolean;
   /** Disables pointer and keyboard interaction. */
   isDisabled?: boolean;
   /** Optional leading slot (e.g. `Avatar`, pack icon, world thumbnail). */
@@ -562,6 +613,8 @@ export interface MenuProps extends Omit<ComponentHostProps, "accessibilityLabel"
   closeOnEscape?: boolean;
   /** Whether clicking outside closes the menu. */
   closeOnPressOutside?: boolean;
+  /** Horizontal alignment of the desktop popup relative to its trigger (`start` [default] | `center` | `end`). */
+  align?: Align;
   /** Trigger slot that opens the menu. */
   trigger?: JSX.Element;
   /** Accessible label for the menu list. */
@@ -580,6 +633,8 @@ export interface MenuItemProps extends ComponentHostProps {
   value: string;
   /** Disables this item. */
   isDisabled?: boolean;
+  /** Highlights this item with semantic danger foreground color for destructive actions. */
+  isDestructive?: boolean;
   /** Explicit active/checked override (auto-derived when inside `crate::Select`). */
   isActive?: boolean | null;
   /** Item content. */
@@ -614,6 +669,10 @@ export interface ProgressBarProps extends Omit<ComponentHostProps, "accessibilit
   value?: number;
   /** Maximum value (default `100.0`, reactive). */
   max?: number;
+  /** Semantic color tone (default `Neutral`). */
+  tone?: ProgressBarTone;
+  /** Uses a sleeker `6u` (`12pt`) height suited for dense task rows (default `false` = `8u` / `16pt`). */
+  compact?: boolean;
   /** Optional label displayed above the progress bar. */
   label?: string | null;
   /** Whether to display the centered numeric percentage below the bar (default `true`). */
@@ -622,7 +681,7 @@ export interface ProgressBarProps extends Omit<ComponentHostProps, "accessibilit
   accessibilityLabel?: string | null;
 }
 
-/** OreUI pixel progress bar with reactive `value`/`max` and RTL support. */
+/** OreUI pixel progress bar with reactive `value`/`max`, semantic `tone`, and RTL support. */
 export declare const ProgressBar: ((props: ProgressBarProps) => JSX.Element);
 
 export interface ProgressRingProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
@@ -652,6 +711,8 @@ export interface RadioProps extends ComponentHostProps {
   isSelected?: boolean | null;
   /** Disables this specific radio option. */
   isDisabled?: boolean;
+  /** Marks this radio option invalid (auto-inherits from parent `RadioGroup::is_invalid`). */
+  isInvalid?: boolean;
   /** Label content. */
   children?: JSX.Element;
   /** Emitted when this radio option is selected. */
@@ -668,6 +729,10 @@ export interface RadioGroupProps extends Omit<ComponentHostProps, "accessibility
   defaultValue?: string | null;
   /** Disables all radio items. */
   isDisabled?: boolean;
+  /** Marks the entire radio group invalid (`nsh-base 0.11` native invalid A11y + danger borders). */
+  isInvalid?: boolean;
+  /** Optional validation error message rendered below the radio group when `is_invalid` is `true`. */
+  errorMessage?: string | null;
   /** Accessibility label for the radio group. */
   accessibilityLabel?: string | null;
   /** Radio items. */
@@ -678,6 +743,40 @@ export interface RadioGroupProps extends Omit<ComponentHostProps, "accessibility
 
 /** OreUI radio group container. */
 export declare const RadioGroup: ((props: RadioGroupProps) => JSX.Element);
+
+export interface RangeSliderProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
+  /** Minimum slider bound. */
+  min?: number;
+  /** Maximum slider bound. */
+  max?: number;
+  /** Step size. */
+  step?: number;
+  /** Minimum required distance between `low` and `high` (`0.0` permits `low == high`). */
+  minGap?: number;
+  /** Controlled lower bound value. */
+  low?: number | null;
+  /** Controlled upper bound value. */
+  high?: number | null;
+  /** Uncontrolled initial lower bound. */
+  defaultLow?: number;
+  /** Uncontrolled initial upper bound. */
+  defaultHigh?: number;
+  /** Optional controlled active thumb (`"low"` | `"high"`) highlighted when keyboard/gamepad focused. */
+  activeThumb?: string | null;
+  /** Whether to render discrete `2px` black segment dividers across the track. */
+  segmented?: boolean;
+  /** Disables dragging and keyboard stepping. */
+  isDisabled?: boolean;
+  /** Accessible name for the range slider. */
+  accessibilityLabel?: string | null;
+  /** Emitted when either snapped bound changes during dragging or keyboard stepping. */
+  onChange?: (event: { low: number; high: number }) => void;
+  /** Emitted once when a drag gesture finishes or a discrete keyboard step commits. */
+  onChangeEnd?: (event: { low: number; high: number }) => void;
+}
+
+/** OreUI dual-thumb pixel range slider with non-crossing bounds and full-thumb hit testing. */
+export declare const RangeSlider: ((props: RangeSliderProps) => JSX.Element);
 
 export interface RatingProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
   /** Controlled rating value (`0.0..=max`, supports `.5` half stars in read-only mode). */
@@ -707,6 +806,52 @@ export interface RatingProps extends Omit<ComponentHostProps, "accessibilityLabe
 /** Official Bedrock 1.27 pixel star rating (`AverageRating` / `iconStarGolden`). */
 export declare const Rating: ((props: RatingProps) => JSX.Element);
 
+export interface ScreenHeaderProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
+  /** Strictly centered sub-page title (`header5A`, `20pt` dark `#1E1E1F`). Used when `center` slot is not provided. */
+  title?: string;
+  /** Optional custom centered slot (e.g. step breadcrumb bar). When provided, replaces the default `title` text inside the axis-centered zone. */
+  center?: JSX.Element;
+  /** Draws a crisp `2px` pixel seam along the top edge (useful when docked seamlessly as the second row underneath a unified dark titlebar). */
+  topBorder?: boolean;
+  /** Whether to display the official Bedrock flush back segment (default `true`). */
+  showBack?: boolean;
+  /** Optional visible text displayed next to the pixel `<` chevron inside the left back segment (e.g. `"返回版本选择"`). When set, also draws the embossed vertical divider to its right. */
+  backText?: string | null;
+  /** Disables the back segment while keeping layout alignment stable. */
+  backDisabled?: boolean;
+  /** Accessible label for the back segment (defaults to `back_text` or `"返回"`). */
+  backLabel?: string | null;
+  /** Optional flush right-side action label rendered directly on the header surface with an embossed vertical divider on its left and a mirrored pixel `>` chevron on its right. */
+  actionLabel?: string | null;
+  /** Highlights the right-side action label with Bedrock deep forest green (`#1D4D13`, 8.1:1 AAA) for final confirmation actions (e.g. `"确认创建实例"`). */
+  actionAccent?: boolean;
+  /** Disables the right-side flush action segment. */
+  actionDisabled?: boolean;
+  /** Whether to show Bedrock's embossed vertical divider before custom right-side `children` when `action_label` is not used (default `false`). */
+  showDivider?: boolean;
+  /** Optional custom right-side content rendered when `action_label` is omitted. */
+  children?: JSX.Element;
+  /** Total height of the header bar in points (excluding `safe_top` and optional `top_border`; defaults to `50pt` = `44pt` official `4.4rem` face + `4pt` lip + `2pt` drop shadow). */
+  height?: number | null;
+  /** Top safe-area inset in points (mobile notches / status bar; light header extends behind it). */
+  safeTop?: number;
+  /** Left safe-area inset in points (macOS traffic lights / mobile landscape cutout). */
+  safeLeft?: number;
+  /** Right safe-area inset in points (Windows/Linux caption buttons / mobile landscape cutout). */
+  safeRight?: number;
+  /** Renders a crisp dark caption dock over the rightmost `safe_right` region when merged directly with OS window buttons on dark-appearance Windows/Linux windows. */
+  captionScrimRight?: boolean;
+  /** Accessible label for the navigation bar landmark. */
+  accessibilityLabel?: string | null;
+  /** Emitted when the left flush back segment is activated. */
+  onBack?: () => void;
+  /** Emitted when the right flush action segment (`action_label`) is activated. */
+  onAction?: () => void;
+}
+
+/** Official Bedrock 1.27 `neutral20` sub-page navigation header with flush left/right segmented actions. */
+export declare const ScreenHeader: ((props: ScreenHeaderProps) => JSX.Element);
+
 export interface ScrollAreaProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
   /** Optional fixed maximum height in points (scaled by `ui_scale`). */
   maxHeight?: number | null;
@@ -714,10 +859,16 @@ export interface ScrollAreaProps extends Omit<ComponentHostProps, "accessibility
   bordered?: boolean;
   /** Whether to show the custom Minecraft Bedrock 3D scrollbar overlay (default `true`). */
   showScrollbar?: boolean;
+  /** Optional programmatic vertical scroll offset in points (`>= 0.0`). Applied on initial mount (waiting for content layout if non-zero) and whenever `scroll_y` or `scroll_seq` changes. User scrolling is never fought once applied. */
+  scrollY?: number | null;
+  /** Monotonic sequence counter paired with `scroll_y` so callers can re-trigger a scroll command to the same offset (e.g. resetting back to `0.0` after switching tabs). */
+  scrollSeq?: number;
   /** Accessibility label for the scroll region. */
   accessibilityLabel?: string | null;
   /** Scrollable content. */
   children?: JSX.Element;
+  /** Emitted when the vertical scroll offset changes meaningfully (`> 0.5pt`). */
+  onScroll?: (event: { offsetY: number }) => void;
 }
 
 /** Native-physics scrollable container with Minecraft Bedrock 3D beveled scrollbar. */
@@ -786,6 +937,14 @@ export interface SelectProps extends Omit<ComponentHostProps, "accessibilityLabe
   defaultOpen?: boolean;
   /** Accessible label. */
   accessibilityLabel?: string | null;
+  /** Optional maximum height (in points, scaled by `ui_scale`) for the scrollable options list so long lists never overflow outside the window (snapped to an exact multiple of item row height; defaults to `288.0`). */
+  maxDropdownHeight?: number | null;
+  /** Enables a pinned instant-filter search input at the top of the open dropdown. */
+  searchable?: boolean;
+  /** Placeholder text shown in the dropdown search input when `searchable` is `true`. */
+  searchPlaceholder?: string | null;
+  /** Optional pinned header slot rendered at the top of the open dropdown above the scrollable option list. */
+  header?: JSX.Element;
   /** Option items (`MenuItem`) rendered when open (lazily instantiated per opening). */
   children?: JSX.Element;
   /** Emitted when the selected option changes. */
@@ -796,6 +955,44 @@ export interface SelectProps extends Omit<ComponentHostProps, "accessibilityLabe
 
 /** OreUI semantic Select control (`ore-select-btn` + `ore-dropdown-list`): - Closed: 5-state 3D Secondary beveled button with pixel-art chevron. - Open (Desktop): Full-width `#313233` dark dropdown panel covering the trigger in-place (`top: 0; inset-inline: 0;`) with `2px` `#1e1e1f` outer border and `2px` inner padding. - Open (Mobile): Bottom Sheet picker over scrim backdrop. */
 export declare const Select: ((props: SelectProps) => JSX.Element);
+
+export interface SideMenuProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
+  /** Optional pinned header slot above the menu list (e.g. 16:9 preview artwork + action buttons). Receives official `16px` top/horizontal padding aligned flush with `SideMenuItem` icons. */
+  header?: JSX.Element;
+  /** Optional pinned footer slot below the menu list. */
+  footer?: JSX.Element;
+  /** Whether the list body scrolls independently (default `true`). Set to `false` for static sidebar panels (e.g. instance summary panel). */
+  scrollable?: boolean;
+  /** Removes outer top/left/bottom framing borders for flush edge-to-edge mobile split panes, keeping only the trailing `2px` divider seam (default `false`). */
+  flush?: boolean;
+  /** Accessible label for the sidebar navigation landmark. */
+  accessibilityLabel?: string | null;
+  /** Sidebar menu items (`SideMenuItem`) or custom body content. */
+  children?: JSX.Element;
+}
+
+/** Official Bedrock 1.27 `SideMenu` (`neutral80`) sidebar container with pinned header and independent vertical scrolling. */
+export declare const SideMenu: ((props: SideMenuProps) => JSX.Element);
+
+export interface SideMenuItemProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
+  /** Primary navigation item label (`16px` Regular matching Bedrock `Tu type="body"`). */
+  label: string;
+  /** Marks this menu item as currently selected (recessed `#48494A` surface with dark-top/light-bottom bevel). */
+  isSelected?: boolean;
+  /** Disables pointer and keyboard interaction. */
+  isDisabled?: boolean;
+  /** Optional leading `24×24` icon slot (`8px` gap to label). */
+  leading?: JSX.Element;
+  /** Optional subtle trailing metadata slot (e.g. version count). */
+  trailing?: JSX.Element;
+  /** Accessible label override (defaults to `label`). */
+  accessibilityLabel?: string | null;
+  /** Emitted when the sidebar item is activated via click, Enter, Space, or gamepad A. */
+  onPress?: () => void;
+}
+
+/** Official Bedrock 1.27 `SideMenu.ListItem` (`neutral80` seamless row with directional 2px bevels). */
+export declare const SideMenuItem: ((props: SideMenuItemProps) => JSX.Element);
 
 export interface SkeletonProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
   /** Shape preset (`rect` | `text` | `avatar`). */
@@ -838,11 +1035,13 @@ export interface SliderProps extends Omit<ComponentHostProps, "accessibilityLabe
   isDisabled?: boolean;
   /** Accessible name for the slider. */
   accessibilityLabel?: string | null;
-  /** Emitted only when the snapped value changes (high-frequency drag converged in Rust). */
+  /** Emitted when the snapped value changes during dragging or keyboard stepping. */
   onChange?: (event: { value: number }) => void;
+  /** Emitted once when a drag gesture finishes or a keyboard step commits. */
+  onChangeEnd?: (event: { value: number }) => void;
 }
 
-/** OreUI pixel slider component. */
+/** OreUI pixel slider component with smooth pointer tracking and full-thumb edge hit testing. */
 export declare const Slider: ((props: SliderProps) => JSX.Element);
 
 export interface SpinnerProps extends Omit<ComponentHostProps, "accessibilityLabel"> {
@@ -924,6 +1123,10 @@ export interface SwitchProps extends Omit<ComponentHostProps, "accessibilityLabe
   defaultChecked?: boolean;
   /** Disables user interaction. */
   isDisabled?: boolean;
+  /** Marks the switch as invalid (applies danger border & native `nsh-base 0.11` invalid A11y state). */
+  isInvalid?: boolean;
+  /** Optional validation error message rendered below the switch when `is_invalid` is `true`. */
+  errorMessage?: string | null;
   /** Accessible label when no text children are provided. */
   accessibilityLabel?: string | null;
   /** Optional label content beside the switch. */
@@ -1008,6 +1211,10 @@ export interface TabsProps extends Omit<ComponentHostProps, "accessibilityLabel"
   defaultValue?: string;
   /** Disables all tabs in the bar. */
   isDisabled?: boolean;
+  /** Tab height density aligned to Option B Bedrock 1.27 metrics (`Sm`: 40pt, `Md`: 46pt default matching `Button`/`Select`, `Lg`: 52pt matching `SegmentedControl`). */
+  size?: Size;
+  /** Layout orientation (`horizontal` [default] | `vertical` stacked rail). */
+  orientation?: TabsOrientation;
   /** Accessible label for the tab list. */
   accessibilityLabel?: string | null;
   /** Tab buttons. */
@@ -1056,6 +1263,8 @@ export interface TextAreaProps extends Omit<ComponentHostProps, "accessibilityLa
   isInvalid?: boolean;
   /** Optional maximum character count (`Unicode` scalar values). */
   maxLength?: number | null;
+  /** Enables platform spell-check / auto-correction (default `true`). */
+  autoCorrect?: boolean;
   /** Accessibility label. */
   accessibilityLabel?: string | null;
   /** Emitted when text changes. */
@@ -1094,6 +1303,8 @@ export interface TextFieldProps extends Omit<ComponentHostProps, "accessibilityL
   maxLength?: number | null;
   /** Shows an inline `✕` clear button when non-empty and editable. */
   clearable?: boolean;
+  /** Enables platform spell-check / auto-correction (`nsh 0.11` default `true`; auto-disabled when `is_password` is `true`). */
+  autoCorrect?: boolean;
   /** Optional leading slot (e.g. search icon). */
   prefix?: JSX.Element;
   /** Optional trailing slot (e.g. action badge). */
@@ -1140,6 +1351,8 @@ export interface TextFieldWithButtonProps extends Omit<ComponentHostProps, "acce
   isInvalid?: boolean;
   /** Shows an inline `✕` clear button when non-empty and editable. */
   clearable?: boolean;
+  /** Enables platform spell-check / auto-correction (default `false` for seeds, IPs, and links). */
+  autoCorrect?: boolean;
   /** Optional accessibility label for the input field. */
   accessibilityLabel?: string | null;
   /** Emitted whenever the input text changes. */
@@ -1152,6 +1365,24 @@ export interface TextFieldWithButtonProps extends Omit<ComponentHostProps, "acce
 
 /** Official Bedrock 1.27 joined recessed `TextField` + beveled action button sharing a `2px` seam. */
 export declare const TextFieldWithButton: ((props: TextFieldWithButtonProps) => JSX.Element);
+
+export interface ThemeProviderProps extends ComponentHostProps {
+  /** Color scheme preference (`"dark"` | `"light"` | `"system"`, default `"dark"`). */
+  colorScheme?: string | null;
+  /** Contrast preference (`"normal"` | `"high"`, default `"normal"`). */
+  contrast?: string | null;
+  /** Global Bedrock OreUI scale multiplier (`0.5..=4.0`, default `1.0`). */
+  uiScale?: number;
+  /** Reduced-motion accessibility flag (`true` collapses OreUI motion durations to `0ms`). */
+  reducedMotion?: boolean;
+  /** Optional global CSS font family stack inherited by all descendant text and inputs. */
+  fontFamily?: string | null;
+  /** Subtree evaluated under the resolved `OreTheme` context. */
+  children?: JSX.Element;
+}
+
+/** Provides a resolved `OreTheme` context and reactive inherited UI `font_family` to its subtree. */
+export declare const ThemeProvider: ((props: ThemeProviderProps) => JSX.Element);
 
 export interface ToastProps extends ComponentHostProps {
   /** Short title for the toast notification. */
@@ -1226,4 +1457,13 @@ export interface TooltipProps extends ComponentHostProps {
 
 /** OreUI semantic floating tooltip wrapper with automatic hover & keyboard focus support. */
 export declare const Tooltip: ((props: TooltipProps) => JSX.Element);
+
+/** Native JS module (`import { OreFocus } from "nsh-oreui"`) allowing TSX apps with external controllers (such as native gamepads) to opt into or clear `:focus-visible` focus rings. */
+export interface OreFocusModule {
+  /** Enable or disable external (gamepad) focus-ring visibility override. */
+  setExternalFocusVisible(active: boolean): void;
+}
+
+/** Native JS module (`import { OreFocus } from "nsh-oreui"`) allowing TSX apps with external controllers (such as native gamepads) to opt into or clear `:focus-visible` focus rings. */
+export declare const OreFocus: OreFocusModule;
 

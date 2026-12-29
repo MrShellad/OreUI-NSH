@@ -12,7 +12,10 @@
 use nsh_core::{element::is_desktop, prelude::*};
 
 use crate::{
-    foundation::{BevelState, BevelStyle, Size, format_focus_cell, ore_bevel_box_reactive},
+    foundation::{
+        BevelState, BevelStyle, Size, bind_component_focus, format_focus_cell,
+        ore_bevel_box_reactive,
+    },
     theme::{OreVariant, theme},
 };
 
@@ -37,6 +40,10 @@ pub struct ButtonProps {
     /// Optional minimum button width in points (scaled by `ui_scale`) to keep width identical
     /// across dynamic label/state changes (e.g. `"加入 Realm"` <-> `"正在连接..."`).
     pub min_width: Prop<Option<f32>>,
+    /// Stretches the button to fill 100% of its parent container width (Bedrock OreUI standard
+    /// for standalone single-row action buttons).
+    #[prop(default)]
+    pub full_width: Prop<bool>,
     /// Renders flat OreUI pressable without bottom 4px 3D lip (`pressable_*` vs `pressable_elevated_*`).
     #[prop(default)]
     pub flat: Prop<bool>,
@@ -71,6 +78,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let loading_prop = props.is_loading;
     let selected_prop = props.is_selected;
     let min_width_prop = props.min_width;
+    let full_width_prop = props.full_width;
     let flat_prop = props.flat;
     let disabled = move || disabled_prop.get() || loading_prop.get();
 
@@ -91,7 +99,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
             BevelStyle::for_variant(&t_bevel, variant_prop.get(), state)
         }
     };
-    let is_focused = move || !disabled() && focused.get();
+    let is_focused = move || !disabled() && crate::foundation::is_focus_ring_visible(focused);
 
     let desktop = is_desktop();
     let scale = t.semantic.ui_scale;
@@ -104,21 +112,58 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
     let focus_ring_color = t.semantic.border_focus;
     let light_shadow = crate::theme::primitive::with_alpha(crate::theme::primitive::WHITE, 0.35);
 
+    // Option B Bedrock 1.27 button calibration (`~0.75x` font-height vertical padding on each side):
+    // - `Sm`: `40pt` visible (`44pt` outer incl. 4pt focus ring), `14pt` font
+    // - `Md`: `46pt` visible (`50pt` outer incl. 4pt focus ring), `14pt` font (Hero keeps `20pt`)
+    // - `Lg`: `52pt` visible (`56pt` outer incl. 4pt focus ring), `16pt` font
+    // - `Hero`: adds extra vertical emphasis for primary launch CTAs.
     let height_fn = move || {
         let hero_extra = if variant_prop.get() == OreVariant::Hero {
-            unit * 4.0
+            unit * 3.0
         } else {
             0.0
         };
-        size_prop.get().scaled_height(desktop, scale) + hero_extra + unit * 4.0
+        let base_h = match size_prop.get() {
+            Size::Sm => 44.0 * scale,
+            Size::Md => 50.0 * scale,
+            Size::Lg => 56.0 * scale,
+        };
+        let h = base_h + hero_extra;
+        if desktop {
+            h
+        } else {
+            h.max(crate::foundation::MIN_TOUCH_TARGET_PT)
+        }
+    };
+    let pad_y_fn = move || {
+        let hero_extra = if variant_prop.get() == OreVariant::Hero {
+            unit * 1.5
+        } else {
+            0.0
+        };
+        let base_py = match size_prop.get() {
+            Size::Sm => space_step * 1.25,
+            Size::Md => space_step * 2.0,
+            Size::Lg => space_step * 2.5,
+        };
+        base_py + hero_extra
     };
     let font_size_fn = move || {
         if variant_prop.get() == OreVariant::Hero {
-            heading_size
+            match size_prop.get() {
+                Size::Sm => body_size,
+                Size::Md | Size::Lg => heading_size,
+            }
         } else {
-            size_prop.get().font_size(body_size, sm_size)
+            match size_prop.get() {
+                Size::Sm | Size::Md => sm_size,
+                Size::Lg => body_size,
+            }
         }
     };
+    // Derive line-height from resolved font size (including `font_scale`) with ~1.4x CJK/descender
+    // headroom plus `unit` clearance for the 2px bottom pixel drop-shadow so glyphs never clip.
+    let line_height_fn = move || (font_size_fn() * 1.4).ceil() + unit;
 
     let b_fg1 = active_bevel.clone();
     let b_fg2 = active_bevel.clone();
@@ -129,9 +174,9 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         .flex_row()
         .items_center()
         .justify_center()
-        // Add `unit` so the inner translucent 2px bevel strips never eat into declared padding.
+        // Horizontal padding mirrors Bedrock `Vg.labelContainer` (`2rem` = 20pt on standard buttons).
         .px(move || px(size_prop.get().padding_x(space_step) + unit))
-        .py(move || px(size_prop.get().padding_y(space_step) + unit))
+        .py(move || px(pad_y_fn()))
         .gap(px(space_step * 2.5))
         .opacity(move || if loading_prop.get() { 0.0_f32 } else { 1.0_f32 })
         .child(props.prefix.get().map(Slot::element))
@@ -159,12 +204,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 let mut lbl = text("")
                     .text_color(move || b_fg().foreground)
                     .text_size(move || px(font_size_fn()))
-                    .line_height(move || {
-                        px(match size_prop.get() {
-                            Size::Sm => 18.0 * scale,
-                            Size::Md | Size::Lg => 20.0 * scale,
-                        })
-                    });
+                    .line_height(move || px(line_height_fn()));
                 if is_display_variant {
                     // Official Bedrock 1.27 diagonal pixel text shadow (`0.2rem 0.2rem 0 rgba(0,0,0,0.3)`).
                     lbl = lbl.font_weight(FontWeight::BOLD).text_shadow([TextShadow {
@@ -214,7 +254,7 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
         size_prop.get().touch_hit_slop_y()
     };
 
-    let mut base = nsh_base::button()
+    let mut base = bind_component_focus(nsh_base::button(), focused, disabled)
         .disabled(disabled)
         .cursor(move || {
             if disabled_prop.get() {
@@ -256,37 +296,33 @@ pub fn Button(props: ButtonProps, cx: Scope<ButtonEvent>) -> impl IntoElement {
                 cx.emit(ButtonEvent::Press);
             }
         });
+    if full_width_prop.get() {
+        base = base.w_full();
+    }
     if let Some(lbl) = props.accessibility_label.get() {
         base = base.accessibility_label(lbl);
     }
 
     base.child(
-            view()
-                .flex_col()
-                .min_h(move || px(height_fn()))
-                .style_with(move |s| {
-                    if let Some(mw) = min_width_prop.get() {
-                        s.min_w(px(mw * scale))
-                    } else {
-                        s
-                    }
-                })
-                .on_focus(move |_: &()| {
-                    if !disabled() {
-                        focused.set(true);
-                    }
-                })
-                .on_blur(move |_: &()| {
-                    focused.set(false);
-                })
-                .child(ore_bevel_box_reactive(
-                    active_bevel,
-                    is_focused,
-                    focus_ring_color,
-                    unit,
-                    content,
-                )),
-        )
+        view()
+            .flex_col()
+            .min_h(move || px(height_fn()))
+            .style_with(move |s| {
+                let s = if full_width_prop.get() { s.w_full() } else { s };
+                if let Some(mw) = min_width_prop.get() {
+                    s.min_w(px(mw * scale))
+                } else {
+                    s
+                }
+            })
+            .child(ore_bevel_box_reactive(
+                active_bevel,
+                is_focused,
+                focus_ring_color,
+                unit,
+                content,
+            )),
+    )
 }
 
 /// Deterministic Terminal (Cells) snapshot of [`Button`].

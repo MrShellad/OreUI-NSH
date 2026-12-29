@@ -445,16 +445,18 @@ export function OverviewPage(props: OverviewPageProps) {
           </View>
         </View>
 
-        {/* Create New World Dialog — MC Bedrock gamepad-friendly stacked full-width buttons */}
+        {/* Create New World Dialog — MC Bedrock 3-zone chrome + gamepad-friendly stacked buttons */}
         <Dialog
           open={createOpen()}
           title="创建新世界"
+          size="md"
+          description="设置世界名称与默认游戏模式，创建后将立即加入你的本地世界列表。"
           onOpenChange={({ open }) => {
             createOpen.set(open);
             if (!open) nameError.set("");
           }}
           footer={
-            <View class="flex-col w-full gap-2.5">
+            <View class="flex-col w-full gap-3">
               <Button variant="primary" size="md" onPress={handleCreate}>
                 立即创建
               </Button>

@@ -145,8 +145,13 @@ export function FormsPage(props: FormsPageProps) {
 
               <Divider />
 
-              <View class="flex-row items-center justify-between gap-4 flex-wrap">
-                <Switch checked={multiplayer()} onChange={({ checked }) => multiplayer.set(checked)}>
+              <View class="flex-row items-start justify-between gap-4 flex-wrap">
+                <Switch
+                  checked={multiplayer()}
+                  isInvalid={!multiplayer() && channel() === "realms"}
+                  errorMessage="Realms 同步需要开启「多人游戏」"
+                  onChange={({ checked }) => multiplayer.set(checked)}
+                >
                   多人游戏
                 </Switch>
                 <Switch checked={autosave()} onChange={({ checked }) => autosave.set(checked)}>
@@ -235,6 +240,8 @@ export function FormsPage(props: FormsPageProps) {
 
               <RadioGroup
                 value={channel()}
+                isInvalid={!multiplayer() && channel() === "realms"}
+                errorMessage="当前已关闭多人游戏，无法使用 Realms 同步频道。"
                 accessibilityLabel="特性频道"
                 onChange={({ value }) => channel.set(value)}
               >

@@ -114,7 +114,9 @@ pub fn Skeleton(props: SkeletonProps) -> impl IntoElement {
     match variant {
         SkeletonVariant::Avatar => {
             let side = h_opt.or(w_opt).unwrap_or(44.0);
-            root = root.flex_shrink_0().child(make_block(Some(side), None, side * scale));
+            root = root
+                .flex_shrink_0()
+                .child(make_block(Some(side), None, side * scale));
         }
         SkeletonVariant::Text => {
             let line_count = lines_prop.get().clamp(1, 12);

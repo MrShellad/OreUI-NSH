@@ -78,7 +78,7 @@ pub struct SegmentedControlProps {
     #[prop(default)]
     pub default_value: Prop<SharedString>,
     /// Control size (`sm` | `md` | `lg`) cascaded to items.
-    #[prop(default = Size::Lg)]
+    #[prop(default)]
     pub size: Prop<Size>,
     /// Optional maximum width in points (scaled by `ui_scale`).
     pub max_width: Prop<Option<f32>>,
@@ -229,9 +229,8 @@ pub fn SegmentedControlItem(
     let ctx_dis = seg_ctx.clone();
     let ctx_size = seg_ctx.clone();
 
-    let is_disabled = Rc::new(move || {
-        item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)())
-    });
+    let is_disabled =
+        Rc::new(move || item_disabled.get() || ctx_dis.as_ref().is_some_and(|c| (c.is_disabled)()));
     let is_selected = Rc::new(move || {
         if let Some(explicit) = selected_prop.get() {
             explicit
@@ -245,7 +244,7 @@ pub fn SegmentedControlItem(
         size_override
             .get()
             .or_else(|| ctx_size.as_ref().map(|c| (c.size)()))
-            .unwrap_or(Size::Lg)
+            .unwrap_or(Size::Md)
     });
 
     let hovered = signal(false);
@@ -254,7 +253,10 @@ pub fn SegmentedControlItem(
 
     let s_rest = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Rest);
     let s_hover = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Hover);
-    let s_selected = BevelStyle::for_variant(&t, OreVariant::Primary, BevelState::Pressed);
+    let s_press = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Pressed);
+    let s_selected_rest = BevelStyle::for_variant(&t, OreVariant::Primary, BevelState::Rest);
+    let s_selected_hover = BevelStyle::for_variant(&t, OreVariant::Primary, BevelState::Hover);
+    let s_selected_press = BevelStyle::for_variant(&t, OreVariant::Primary, BevelState::Pressed);
     let s_disabled = BevelStyle::for_variant(&t, OreVariant::Secondary, BevelState::Disabled);
 
     let d_ab = is_disabled.clone();
@@ -262,8 +264,16 @@ pub fn SegmentedControlItem(
     let active_bevel = Rc::new(move || {
         if d_ab() {
             s_disabled
-        } else if s_ab() || pressed.get() {
-            s_selected
+        } else if s_ab() {
+            if pressed.get() {
+                s_selected_press
+            } else if hovered.get() {
+                s_selected_hover
+            } else {
+                s_selected_rest
+            }
+        } else if pressed.get() {
+            s_press
         } else if hovered.get() {
             s_hover
         } else {
@@ -276,22 +286,43 @@ pub fn SegmentedControlItem(
     let sz_px = resolved_size.clone();
     let sz_py = resolved_size.clone();
     let sz_font = resolved_size.clone();
+    let sz_lh = resolved_size.clone();
     let sz_minh = resolved_size;
     let ab_lbl = active_bevel.clone();
+    // Option B Bedrock 1.27 segmented calibration (~1x font-height vertical padding on each side):
+    // - `Sm`: `44pt` visible, `14pt` font
+    // - `Md` (default): `52pt` visible (`48pt` depressed), `14pt` font (`~13pt` pure top/bottom padding)
+    // - `Lg`: `60pt` visible (official Bedrock `6.0rem`), `16pt` font
     let label = view()
         .flex_row()
         .items_center()
         .justify_center()
         .w_full()
         .px(move || px(sz_px().padding_x(space_step)))
-        .py(move || px(sz_py().padding_y(space_step)))
+        .py(move || {
+            let py = match sz_py() {
+                Size::Sm => space_step * 1.75,
+                Size::Md => space_step * 2.75,
+                Size::Lg => space_step * 3.5,
+            };
+            px(py)
+        })
         .children_each(props.children, move |child, _| {
             if child.__is_string() {
                 let ab = ab_lbl.clone();
                 let sz = sz_font.clone();
+                let lh = sz_lh.clone();
+                let resolve_fs = move |s: Size| match s {
+                    Size::Sm | Size::Md => sm_font,
+                    Size::Lg => body_font,
+                };
                 text("")
                     .text_color(move || ab().foreground)
-                    .text_size(move || px(sz().font_size(body_font, sm_font)))
+                    .text_size(move || px(resolve_fs(sz())))
+                    .line_height(move || {
+                        let fs = resolve_fs(lh());
+                        px((fs * 1.4).ceil() + unit)
+                    })
                     .child(child)
                     .into_element()
             } else {
@@ -313,8 +344,6 @@ pub fn SegmentedControlItem(
     let ab11 = active_bevel.clone();
     let ab12 = active_bevel.clone();
     let ab13 = active_bevel;
-    let s_ind = is_selected.clone();
-    let d_ind = is_disabled.clone();
 
     let face = view()
         .relative()
@@ -367,25 +396,14 @@ pub fn SegmentedControlItem(
                 .w(move || px(ab8().border_width))
                 .pointer_events(PointerEvents::None)
                 .bg(move || ab9().highlight_br),
-        )
-        .child(when(
-            move || s_ind() && !d_ind(),
-            move || {
-                view()
-                    .absolute()
-                    .bottom(px(0.0))
-                    .w(relative(0.28))
-                    .h(px(unit))
-                    .bg(focus_color)
-            },
-        ));
+        );
 
     let d_brd = is_disabled.clone();
     let d_brd_lip = is_disabled.clone();
     let s_ty = is_selected.clone();
     let d_ty = is_disabled.clone();
     let rest_ty = s_rest.translate_y;
-    let sel_ty = s_selected.translate_y;
+    let sel_ty = s_press.translate_y;
     let rest_lip = s_rest.lip_height;
     let reduced = t.signals.reduced_motion;
 
@@ -400,7 +418,7 @@ pub fn SegmentedControlItem(
         .border_r(px(unit))
         .border_b(px(unit))
         .border_color(move || {
-            if !d_brd_lip() && focused.get() {
+            if !d_brd_lip() && crate::foundation::is_focus_ring_visible(focused) {
                 focus_color
             } else {
                 ab12().outer_border
@@ -422,7 +440,7 @@ pub fn SegmentedControlItem(
         .border_r(move || px(ab11_r().border_width))
         .border_b(px(0.0))
         .border_color(move || {
-            if !d_brd() && focused.get() {
+            if !d_brd() && crate::foundation::is_focus_ring_visible(focused) {
                 focus_color
             } else {
                 ab13().outer_border
@@ -474,7 +492,7 @@ pub fn SegmentedControlItem(
     let s_press = is_selected;
     let d_foc = is_disabled;
 
-    nsh_base::tab()
+    crate::foundation::bind_component_focus(nsh_base::tab(), focused, move || d_foc())
         .flex_1()
         .ml(px(-unit))
         .cursor(move || {
@@ -484,7 +502,15 @@ pub fn SegmentedControlItem(
                 Cursor::Pointer
             }
         })
-        .z_index(move || if !d_z() && focused.get() { 2 } else if s_z() { 0 } else { 1 })
+        .z_index(move || {
+            if !d_z() && crate::foundation::is_focus_ring_visible(focused) {
+                2
+            } else if s_z() {
+                0
+            } else {
+                1
+            }
+        })
         .disabled(move || d_prop())
         .selected(move || s_prop())
         .on_mouse_enter(move |_: &MouseEvent| {
@@ -515,13 +541,19 @@ pub fn SegmentedControlItem(
             view()
                 .flex_col()
                 .w_full()
-                .min_h(move || px(sz_minh().scaled_height(desktop, scale)))
-                .on_focus(move |_: &()| {
-                    if !d_foc() {
-                        focused.set(true);
-                    }
+                .min_h(move || {
+                    // Option B visible box heights (`Sm = 44pt`, `Md = 52pt`, `Lg = 60pt` official Bedrock 6.0rem).
+                    let base = match sz_minh() {
+                        Size::Sm => 44.0 * scale,
+                        Size::Md => 52.0 * scale,
+                        Size::Lg => 60.0 * scale,
+                    };
+                    px(if desktop {
+                        base
+                    } else {
+                        base.max(crate::foundation::MIN_TOUCH_TARGET_PT)
+                    })
                 })
-                .on_blur(move |_: &()| focused.set(false))
                 .child(depressed),
         )
 }

@@ -159,6 +159,7 @@ pub fn EmptyState(props: EmptyStateProps) -> impl IntoElement {
                 .flex_row()
                 .items_center()
                 .justify_center()
+                .w_full()
                 .pt(px(space_step))
                 .child(slot.element())
         }))

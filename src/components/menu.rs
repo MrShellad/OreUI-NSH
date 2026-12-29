@@ -12,7 +12,7 @@ use nsh_core::{Color, element::is_desktop, prelude::*};
 
 use crate::{
     foundation::{BoxBorder, render_box},
-    theme::{Contrast, theme},
+    theme::{ColorScheme, theme},
 };
 
 /// Shared parent-child context connecting [`Menu`] / [`crate::Select`] to [`MenuItem`].
@@ -28,6 +28,8 @@ pub(crate) struct MenuListContext {
     pub item_padding_x: Rc<dyn Fn() -> Option<f32>>,
     /// Optional font size override so `Select` options match `Select`'s `size` prop (`sm`/`md`/`lg`).
     pub item_font_size: Rc<dyn Fn() -> Option<f32>>,
+    /// Live search query used by searchable `Select` popups to reactively filter `MenuItem`s.
+    pub filter_query: Signal<SharedString>,
     /// Called when an item is selected (`Menu` closes; `Select` emits `Change` and closes).
     pub on_select: Rc<dyn Fn(SharedString)>,
 }
@@ -98,6 +100,9 @@ pub struct MenuProps {
     /// Whether clicking outside closes the menu.
     #[prop(default = true)]
     pub close_on_press_outside: Prop<bool>,
+    /// Horizontal alignment of the desktop popup relative to its trigger (`start` [default] | `center` | `end`).
+    #[prop(default = Align::Start)]
+    pub align: Prop<Align>,
     /// Trigger slot that opens the menu.
     pub trigger: Prop<Option<Slot>>,
     /// Accessible label for the menu list.
@@ -131,6 +136,7 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
     let space_step = t.semantic.space_step;
     let items = props.children;
     let label = props.accessibility_label;
+    let align_prop = props.align;
     let close_esc = props.close_on_escape;
     let close_out = props.close_on_press_outside;
 
@@ -149,6 +155,7 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
         item_min_height: Rc::new(|| None),
         item_padding_x: Rc::new(|| None),
         item_font_size: Rc::new(|| None),
+        filter_query: signal(SharedString::from("")),
         on_select: Rc::new(move |_| {
             set_open(false);
         }),
@@ -174,7 +181,7 @@ pub fn Menu(props: MenuProps, cx: Scope<MenuEvent>) -> impl IntoElement {
                 overlay()
                     .anchor_or_trigger(None::<nsh_core::element::ElementTarget>, &anchor_ref)
                     .placement(Placement::Bottom)
-                    .align(Align::Start)
+                    .align(align_prop.get())
                     .offset(px(unit * 2.0))
                     .on_press_outside(move |_: &Point<Points>| {
                         if close_out.get() {
@@ -281,6 +288,9 @@ pub struct MenuItemProps {
     /// Disables this item.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// Highlights this item with semantic danger foreground color for destructive actions.
+    #[prop(default)]
+    pub is_destructive: Prop<bool>,
     /// Explicit active/checked override (auto-derived when inside [`crate::Select`]).
     pub is_active: Prop<Option<bool>>,
     /// Item content.
@@ -303,8 +313,8 @@ pub enum MenuItemEvent {
 pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElement {
     let t = theme();
     let ot = t.component.overlay;
-    let high_contrast = t.signals.contrast == Contrast::High;
     let is_disabled = props.is_disabled;
+    let is_destructive = props.is_destructive;
     let active_prop = props.is_active;
     let value_prop = props.value;
     let local_hovered = signal(false);
@@ -336,12 +346,13 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
 
     let default_font_size = t.semantic.font_size_body;
     let menu_fg = ot.menu_fg;
-    let disabled_fg = ot.menu_disabled_fg;
-    let focus_border = if high_contrast {
-        t.semantic.border_focus
+    let danger_fg = if matches!(t.signals.color_scheme, ColorScheme::Light) {
+        t.semantic.status_danger_bg
     } else {
-        ot.item_hover_border
+        t.semantic.tag_danger_bg
     };
+    let disabled_fg = ot.menu_disabled_fg;
+    let focus_border = t.semantic.border_focus;
     let unit = t.semantic.unit;
 
     let ctx_for_h = list_ctx.clone();
@@ -375,9 +386,8 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
         .items_center()
         .justify_between()
         .w_full()
-        .min_h(move || px(row_min_h()))
+        .h(move || px(row_min_h()))
         .px(move || px(row_px()))
-        .py(px(unit * 3.0))
         .gap(px(unit * 4.0))
         .bg(move || {
             if is_hovered_bg() {
@@ -388,7 +398,7 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
         })
         .border(px(unit))
         .border_color(move || {
-            if !is_disabled.get() && focused.get() {
+            if !is_disabled.get() && crate::foundation::is_focus_ring_visible(focused) {
                 focus_border
             } else if is_hovered_bd() {
                 ot.item_hover_border
@@ -396,12 +406,6 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
                 ot.item_rest_border
             }
         })
-        .on_focus(move |_: &()| {
-            if !is_disabled.get() {
-                focused.set(true);
-            }
-        })
-        .on_blur(move |_: &()| focused.set(false))
         .children_each(props.children, move |child, _| {
             if child.__is_string() {
                 let fs_fn = row_font_size.clone();
@@ -409,6 +413,8 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
                     .text_color(move || {
                         if is_disabled.get() {
                             disabled_fg
+                        } else if is_destructive.get() {
+                            danger_fg
                         } else {
                             menu_fg
                         }
@@ -425,15 +431,44 @@ pub fn MenuItem(props: MenuItemProps, cx: Scope<MenuItemEvent>) -> impl IntoElem
                 .w(px(unit * 7.0))
                 .h(px(unit * 5.0))
                 .flex_shrink_0()
-                .child(when(is_active_mark, move || pixel_check_icon(unit, menu_fg))),
+                .child(when(is_active_mark, move || {
+                    pixel_check_icon(unit, menu_fg)
+                })),
         );
 
     let ctx_enter = list_ctx.clone();
     let ctx_move = list_ctx.clone();
     let ctx_leave = list_ctx.clone();
+    let ctx_filter = list_ctx.clone();
 
-    nsh_base::button()
+    let is_visible = move || {
+        let Some(ref c) = ctx_filter else {
+            return true;
+        };
+        let q = c.filter_query.get();
+        let needle = q.trim();
+        if needle.is_empty() {
+            return true;
+        }
+        value_prop
+            .get()
+            .to_lowercase()
+            .contains(&needle.to_lowercase())
+    };
+
+    crate::foundation::bind_component_focus(nsh_base::button(), focused, move || is_disabled.get())
         .w_full()
+        .style_with(move |s| {
+            if is_visible() {
+                s
+            } else {
+                s.h(px(0.0))
+                    .min_h(px(0.0))
+                    .overflow_hidden()
+                    .opacity(0.0)
+                    .pointer_events(PointerEvents::None)
+            }
+        })
         .disabled(move || is_disabled.get())
         .cursor(move || {
             if is_disabled.get() {

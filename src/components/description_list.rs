@@ -44,6 +44,7 @@ pub fn DescriptionList(props: DescriptionListProps) -> impl IntoElement {
     view()
         .flex_col()
         .w_full()
+        .overflow_hidden()
         .bg(move || {
             if bordered_prop.get() {
                 st.bg_raised
@@ -73,8 +74,8 @@ pub fn DescriptionList(props: DescriptionListProps) -> impl IntoElement {
                         text(move || title_prop.get().unwrap_or_default())
                             .text_color(heading_fg)
                             .text_size(px(heading_size))
-                            .line_height(px(20.0 * scale))
-                            .font_weight(FontWeight::BOLD),
+                            .line_height(px(22.0 * scale))
+                            .font_weight(FontWeight::SEMIBOLD),
                     )
             },
         ))
@@ -126,13 +127,12 @@ pub fn StatItem(props: StatItemProps) -> impl IntoElement {
     let text_muted = t.semantic.text_muted;
     let accent_fg = t.semantic.primary.bg_hover;
     let accent_bright = st.badge_online;
-    let body_font = t.semantic.font_size_body;
     let sm_font = t.semantic.font_size_sm;
     let transparent = crate::theme::primitive::TRANSPARENT;
     let _ = accent_fg;
 
     let left = view()
-        .flex_1()
+        .flex_shrink_0()
         .flex_row()
         .items_center()
         .gap(px(space_step * 2.0))
@@ -145,7 +145,7 @@ pub fn StatItem(props: StatItemProps) -> impl IntoElement {
                     text(move || label_prop.get())
                         .text_color(text_secondary)
                         .text_size(px(sm_font))
-                        .line_height(px(20.0 * scale)),
+                        .line_height(px(22.0 * scale)),
                 )
                 .child(when(
                     move || desc_prop.get().is_some(),
@@ -153,32 +153,36 @@ pub fn StatItem(props: StatItemProps) -> impl IntoElement {
                         text(move || desc_prop.get().unwrap_or_default())
                             .text_color(text_muted)
                             .text_size(px(sm_font))
-                            .line_height(px(18.0 * scale))
+                            .line_height(px(20.0 * scale))
                     },
                 )),
         );
 
     let right = view()
+        .flex_1()
+        .min_w(px(0.0))
         .flex_row()
         .items_center()
+        .justify_end()
+        .overflow_hidden()
         .gap(px(space_step * 2.0))
-        .flex_shrink_0()
-        .child(when(
-            move || !value_prop.get().is_empty(),
-            move || {
-                text(move || value_prop.get())
-                    .text_color(move || {
-                        if highlight_prop.get() {
-                            accent_bright
-                        } else {
-                            text_primary
-                        }
-                    })
-                    .text_size(px(body_font))
-                    .line_height(px(20.0 * scale))
-                    .font_weight(FontWeight::BOLD)
-            },
-        ))
+        .child(
+            text(move || value_prop.get())
+                .flex_1()
+                .min_w(px(0.0))
+                .text_end()
+                .truncate()
+                .text_color(move || {
+                    if highlight_prop.get() {
+                        accent_bright
+                    } else {
+                        text_primary
+                    }
+                })
+                .text_size(px(sm_font))
+                .line_height(px(22.0 * scale))
+                .font_weight(FontWeight::MEDIUM),
+        )
         .child(props.trailing.get().map(Slot::element));
 
     view()
@@ -186,6 +190,7 @@ pub fn StatItem(props: StatItemProps) -> impl IntoElement {
         .items_center()
         .justify_between()
         .w_full()
+        .overflow_hidden()
         .gap(px(space_step * 4.0))
         .px(px(space_step * 4.0))
         .py(px(space_step * 2.5))

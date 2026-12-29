@@ -39,7 +39,7 @@ export default function App() {
         accessibilityLabel="OreUI-NSH Gallery Navigation"
         trailing={<Tag tone="realms" label={`${COMPONENT_CATALOG.length} Components`} />}
       >
-        <Tag tone="primary" label="nsh 0.10" />
+        <Tag tone="primary" label="nsh 0.11" />
       </Navigation>
 
       <Tabs

@@ -30,6 +30,8 @@ import {
  */
 export function OverlaysNavPage() {
   const dialogOpen = signal(false);
+  const achieveOpen = signal(false);
+  const promoOpen = signal(false);
   const drawerOpen = signal(false);
   const drawerSide = signal<"right" | "left" | "bottom">("right");
   const bubbleOpen = signal(false);
@@ -79,6 +81,14 @@ export function OverlaysNavPage() {
           <View class="flex-row items-center gap-3 flex-wrap">
             <Button variant="danger" size="md" onPress={() => dialogOpen.set(true)}>
               删除世界...
+            </Button>
+
+            <Button variant="secondary" size="md" onPress={() => achieveOpen.set(true)}>
+              成就详情弹窗
+            </Button>
+
+            <Button variant="primary" size="md" onPress={() => promoOpen.set(true)}>
+              宣传弹窗 (无顶栏)
             </Button>
 
             <Button
@@ -273,13 +283,15 @@ export function OverlaysNavPage() {
           />
         </Drawer>
 
-        {/* Confirm Delete Dialog — MC Bedrock gamepad-friendly stacked full-width buttons */}
+        {/* 1. Confirm Delete Dialog — official Bedrock 3-zone chrome + alertDialog role + stacked gamepad buttons */}
         <Dialog
           open={dialogOpen()}
           title="确认删除世界？"
+          role="alertDialog"
+          description="此操作将永久移除本地存档与备份文件，无法撤销。按 Esc 键可取消并自动恢复按钮焦点。"
           onOpenChange={({ open }) => dialogOpen.set(open)}
           footer={
-            <View class="flex-col w-full gap-2.5">
+            <View class="flex-col w-full gap-3">
               <Button
                 variant="danger"
                 size="md"
@@ -295,10 +307,68 @@ export function OverlaysNavPage() {
               </Button>
             </View>
           }
+        />
+
+        {/* 2. Achievement Detail Dialog — start-aligned header with leading badge + sunken split metadata footer */}
+        <Dialog
+          open={achieveOpen()}
+          title="已锁定"
+          headerAlign="start"
+          size="lg"
+          leading={<Tag tone="neutral" label="LOCK" />}
+          footerLayout="split"
+          onOpenChange={({ open }) => achieveOpen.set(open)}
+          footer={
+            <View class="flex-row items-center justify-between w-full">
+              <Text class="text-[#d0d1d4] text-[14px]">玩家分数</Text>
+              <Tag tone="gold" label="G 10" />
+            </View>
+          }
         >
-          <Text class="text-white text-[15px]">
-            此操作将永久移除本地存档与备份文件，无法撤销。按 Esc 键可取消并自动恢复按钮焦点。
-          </Text>
+          <View class="flex-col items-center gap-3 w-full">
+            <Avatar name="出击时间到" initials="⚔" size="lg" />
+            <Text class="text-white text-[20px] font-bold">出击时间到！</Text>
+            <Text class="text-[#d0d1d4] text-[15px]">使用木板和木棍制作剑。</Text>
+            <View class="w-full pt-2">
+              <Button
+                variant="primary"
+                size="md"
+                onPress={() => {
+                  achieveOpen.set(false);
+                  runAction("已设为进行中成就");
+                }}
+              >
+                设为进行中
+              </Button>
+            </View>
+          </View>
+        </Dialog>
+
+        {/* 3. Headerless Promo Dialog — recessed OreUI bevel frame + centered CTA */}
+        <Dialog
+          open={promoOpen()}
+          size="lg"
+          accessibilityLabel="Marketplace Pass 订阅现已推出"
+          onOpenChange={({ open }) => promoOpen.set(open)}
+        >
+          <View class="flex-col items-center gap-4 w-full py-2">
+            <Text class="text-white text-[20px] font-bold">Marketplace Pass 订阅现已推出！</Text>
+            <Text class="text-[#d0d1d4] text-[15px]">
+              Marketplace Pass 提供了每月更新的优质内容的访问权限，涵盖 150+ 精选世界与皮肤包。
+            </Text>
+            <View class="w-full max-w-[320px] pt-1">
+              <Button
+                variant="primary"
+                size="md"
+                onPress={() => {
+                  promoOpen.set(false);
+                  runAction("已查看 Marketplace Pass 详情");
+                }}
+              >
+                了解更多
+              </Button>
+            </View>
+          </View>
         </Dialog>
       </View>
     </Container>

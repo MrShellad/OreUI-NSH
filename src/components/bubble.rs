@@ -148,16 +148,9 @@ pub fn Bubble(props: BubbleProps, cx: Scope<BubbleEvent>) -> impl IntoElement {
                                     .cursor_pointer()
                                     .accessibility_label(SharedString::from("Close"))
                                     .on_press(move |_: &()| set_open(false))
-                                    .child(
-                                        view()
-                                            .px(px(unit * 2.0))
-                                            .py(px(unit))
-                                            .child(
-                                                text("✕")
-                                                    .text_color(text_primary)
-                                                    .text_size(px(sm_size)),
-                                            ),
-                                    ),
+                                    .child(view().px(px(unit * 2.0)).py(px(unit)).child(
+                                        text("✕").text_color(text_primary).text_size(px(sm_size)),
+                                    )),
                             )
                     },
                 ))

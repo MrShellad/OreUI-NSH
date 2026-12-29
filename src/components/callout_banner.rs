@@ -175,12 +175,7 @@ pub fn CalloutBanner(props: CalloutBannerProps, cx: Scope<CalloutBannerEvent>) -
                 .border(px(unit))
                 .border_color(border_col)
                 // Left semantic accent stripe
-                .child(
-                    view()
-                        .w(px(unit * 2.0))
-                        .flex_shrink_0()
-                        .bg(accent_color),
-                )
+                .child(view().w(px(unit * 2.0)).flex_shrink_0().bg(accent_color))
                 .child(content_row)
                 .child(when(
                     move || dismiss_prop.get(),
@@ -218,9 +213,7 @@ pub fn CalloutBanner(props: CalloutBannerProps, cx: Scope<CalloutBannerEvent>) -
                                         }
                                     })
                                     .child(
-                                        text("✕")
-                                            .text_color(text_primary)
-                                            .text_size(px(font_sm)),
+                                        text("✕").text_color(text_primary).text_size(px(font_sm)),
                                     ),
                             )
                     },

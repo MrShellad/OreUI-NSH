@@ -175,8 +175,8 @@ fn terminal_degradation_rules_match_spec() {
 fn bedrock_127_switch_stepped_keyframes_match_official_spec() {
     use nsh_oreui::foundation::motion::{
         DURATION_BUBBLE_MS, DURATION_COLLAPSE_MS, DURATION_DRAWER_MS, DURATION_EXPAND_MS,
-        DURATION_PRESS_MS, DURATION_SHAKE_MS, DURATION_SLIDER_MS, DURATION_SWITCH_MS,
-        switch_stepped_keyframes,
+        DURATION_PRESS_MS, DURATION_SHAKE_MS, DURATION_SLIDER_MS, DURATION_SPINNER_MS,
+        DURATION_SWITCH_MS, SPINNER_TRAIL_ALPHA, spinner_block_trail, switch_stepped_keyframes,
     };
 
     // Official Bedrock 1.27 durations
@@ -188,6 +188,15 @@ fn bedrock_127_switch_stepped_keyframes_match_official_spec() {
     assert_eq!(DURATION_SLIDER_MS, 300.0);
     assert_eq!(DURATION_BUBBLE_MS, 350.0);
     assert_eq!(DURATION_DRAWER_MS, 400.0);
+    assert_eq!(DURATION_SPINNER_MS, 880.0);
+
+    // 8-block clockwise stepped pixel Spinner trail: head reaches block `k` at step `k`.
+    for block in 0..8 {
+        let trail = spinner_block_trail(block);
+        assert_eq!(trail[block], SPINNER_TRAIL_ALPHA[0]);
+        assert_eq!(trail[(block + 1) % 8], SPINNER_TRAIL_ALPHA[1]);
+        assert_eq!(trail[(block + 7) % 8], SPINNER_TRAIL_ALPHA[7]);
+    }
 
     // 1:1 pixel-stepped Switch ON keyframes (LTR, travel=28pt, unit=2pt):
     // 0% start -> 25% 1.25x stretch -> 50% hit end -> 75% rebound -2pt -> 100% settle.
@@ -218,12 +227,28 @@ fn bedrock_127_switch_stepped_keyframes_match_official_spec() {
 
     // Directional Drawer slide origins match docked edges:
     // Right slides from +width, Left slides from -width, Bottom slides from +360*scale.
-    use nsh_oreui::{DrawerSide, components::drawer::drawer_slide_origin};
+    use nsh_oreui::{
+        DialogSize, DrawerSide,
+        components::{dialog::resolve_dialog_max_width, drawer::drawer_slide_origin},
+    };
     assert_eq!(drawer_slide_origin(DrawerSide::Right, 380.0, 1.0), 380.0);
     assert_eq!(drawer_slide_origin(DrawerSide::Left, 380.0, 1.0), -380.0);
     assert_eq!(drawer_slide_origin(DrawerSide::Bottom, 380.0, 1.0), 360.0);
     assert_eq!(drawer_slide_origin(DrawerSide::Right, 380.0, 1.5), 570.0);
     assert_eq!(drawer_slide_origin(DrawerSide::Left, 380.0, 1.5), -570.0);
+
+    // Official Bedrock 1.27 Modal width presets & 3-zone layered surface tokens:
+    // Header/Footer chrome (`#48494A`) must be brighter than recessed Body tray (`#313233`) in Dark.
+    assert_eq!(resolve_dialog_max_width(DialogSize::Sm, None), 380.0);
+    assert_eq!(resolve_dialog_max_width(DialogSize::Md, None), 476.0);
+    assert_eq!(resolve_dialog_max_width(DialogSize::Lg, None), 600.0);
+    assert_eq!(resolve_dialog_max_width(DialogSize::Md, Some(520.0)), 520.0);
+    assert_eq!(resolve_dialog_max_width(DialogSize::Sm, Some(100.0)), 240.0);
+    let dark_ot = OreTheme::default().component.overlay;
+    assert_eq!(dark_ot.modal_chrome_bg, primitive::GRAY_70);
+    assert_eq!(dark_ot.modal_body_bg, primitive::GRAY_80);
+    assert_eq!(dark_ot.modal_footer_meta_bg, primitive::GRAY_90);
+    assert_ne!(dark_ot.modal_chrome_bg, dark_ot.modal_body_bg);
 }
 
 #[test]

@@ -13,7 +13,7 @@ use nsh_core::prelude::Appearance;
 use nsh_platform_windows::{AppOptions, AppSource, Limits, run_app, set_ui_sets};
 
 const OFFICIAL_COUNTER: &str =
-    r"C:\Users\fakba\.cargo\git\checkouts\nsh-9218b667fc8c8325\138a434\examples\counter\App.tsx";
+    r"C:\Users\fakba\.cargo\git\checkouts\nsh-9218b667fc8c8325\02c8f4f\examples\counter\App.tsx";
 
 struct ConsoleLogger;
 

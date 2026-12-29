@@ -120,7 +120,10 @@ fn main() {
         "Tabs       : {}",
         terminal_tabs_snapshot(&["Actions", "Forms", "Overlays", "Feedback"], "Actions")
     );
-    println!("{}\n", terminal_divider_snapshot(DividerOrientation::Horizontal, 62));
+    println!(
+        "{}\n",
+        terminal_divider_snapshot(DividerOrientation::Horizontal, 62)
+    );
 
     println!(
         "Buttons    : {primary_bg}{primary_fg}{}{reset}  {}  {danger_bg}{danger_fg}{}{reset}  {}",
@@ -156,7 +159,10 @@ fn main() {
         terminal_switch_snapshot(false, "Cheats")
     );
     let slider = SliderState::new(4.0, 32.0, 2.0, 16.0);
-    println!("Slider     : {} (16 chunks)", terminal_slider_snapshot(&slider, 14));
+    println!(
+        "Slider     : {} (16 chunks)",
+        terminal_slider_snapshot(&slider, 14)
+    );
     println!(
         "RadioGroup :\n{}",
         terminal_radio_group_snapshot(&["Peaceful", "Normal", "Hard"], Some("Normal"))
@@ -183,7 +189,11 @@ fn main() {
 
     println!(
         "Dialog     :\n{}",
-        terminal_dialog_snapshot("Delete World?", &["Cannot be undone.", "[Delete]  [Cancel]"], 28)
+        terminal_dialog_snapshot(
+            "Delete World?",
+            &["Cannot be undone.", "[Delete]  [Cancel]"],
+            28
+        )
     );
     println!(
         "Menu       :\n{}",
@@ -207,8 +217,14 @@ fn main() {
         )
     );
 
-    println!("ProgressBar : {}", terminal_progress_bar_snapshot(72.0, 100.0, 16));
-    println!("ProgressRing: {}", terminal_progress_ring_snapshot(68.0, 100.0));
+    println!(
+        "ProgressBar : {}",
+        terminal_progress_bar_snapshot(72.0, 100.0, 16)
+    );
+    println!(
+        "ProgressRing: {}",
+        terminal_progress_ring_snapshot(68.0, 100.0)
+    );
     println!(
         "Spinner     : {}",
         terminal_spinner_snapshot(0, signals.reduced_motion)

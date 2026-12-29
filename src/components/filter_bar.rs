@@ -30,6 +30,9 @@ pub struct FilterBarProps {
     /// Disables the search input.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// Enables platform spell-check / auto-correction (default `false` for search queries & filters).
+    #[prop(default)]
+    pub auto_correct: Prop<bool>,
     /// Optional trailing controls slot (e.g. Sort/Filter `Button` or `Select`).
     pub trailing: Prop<Option<Slot>>,
     /// Accessible label for the search field.
@@ -65,6 +68,7 @@ pub fn FilterBar(props: FilterBarProps, cx: Scope<FilterBarEvent>) -> impl IntoE
     let filter_cnt_prop = props.active_filter_count;
     let result_cnt_prop = props.result_count;
     let disabled_prop = props.is_disabled;
+    let auto_correct_prop = props.auto_correct;
     let trailing_prop = props.trailing;
 
     let internal = signal(props.default_value.get());
@@ -123,6 +127,7 @@ pub fn FilterBar(props: FilterBarProps, cx: Scope<FilterBarEvent>) -> impl IntoE
         .caret_color(caret_color)
         .selection_color(selection_color)
         .disabled(move || disabled_prop.get())
+        .auto_correct(move || auto_correct_prop.get())
         .cursor(move || {
             if disabled_prop.get() {
                 Cursor::NotAllowed
@@ -249,24 +254,22 @@ pub fn FilterBar(props: FilterBarProps, cx: Scope<FilterBarEvent>) -> impl IntoE
             },
         ));
 
-    let focused_search = view()
-        .flex_1()
-        .flex_col()
-        .border(px(unit))
-        .border_color(move || {
-            if !disabled_prop.get() && focused.get() {
-                focus_ring
-            } else {
-                transparent
-            }
-        })
-        .on_focus(move |_: &()| {
-            if !disabled_prop.get() {
-                focused.set(true);
-            }
-        })
-        .on_blur(move |_: &()| focused.set(false))
-        .child(search_box);
+    let focused_search = crate::foundation::bind_view_focus(
+        view()
+            .flex_1()
+            .flex_col()
+            .border(px(unit))
+            .border_color(move || {
+                if !disabled_prop.get() && focused.get() {
+                    focus_ring
+                } else {
+                    transparent
+                }
+            })
+            .child(search_box),
+        focused,
+        move || disabled_prop.get(),
+    );
 
     view()
         .flex_row()

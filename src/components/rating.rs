@@ -220,66 +220,67 @@ pub fn Rating(props: RatingProps, cx: Scope<RatingEvent>) -> impl IntoElement {
 
     for idx in 0..max_stars {
         let star_score = (idx + 1) as f32;
-        let star_glyph = render_pixel_star(
-            idx,
-            px_unit,
-            star_palette,
-            display_val,
-            move || disabled_prop.get(),
-        );
+        let star_glyph = render_pixel_star(idx, px_unit, star_palette, display_val, move || {
+            disabled_prop.get()
+        });
 
-        let item = nsh_base::button()
-            .disabled(move || !interactive())
-            .focusable(interactive)
-            .cursor(move || {
-                if disabled_prop.get() {
-                    Cursor::NotAllowed
-                } else if readonly_prop.get() {
-                    Cursor::Default
-                } else {
-                    Cursor::Pointer
-                }
-            })
-            .accessibility_label(SharedString::from(format!(
-                "{} / {} stars",
-                idx + 1,
-                max_stars
-            )))
-            .on_mouse_enter(move |_: &MouseEvent| {
+        let item = crate::foundation::bind_component_focus_callbacks(
+            nsh_base::button(),
+            move || {
                 if interactive() {
-                    hover_val.set(Some(star_score));
+                    focused_idx.set(Some(idx));
                 }
-            })
-            .on_press(move |_: &()| {
-                if interactive() {
-                    internal.set(star_score);
-                    cx.emit(RatingEvent::Change(star_score));
+            },
+            move || {
+                if focused_idx.get() == Some(idx) {
+                    focused_idx.set(None);
                 }
-            })
-            .child(
-                view()
-                    .p(px(unit))
-                    .py(px(touch_pad_y))
-                    .border(px(unit))
-                    .border_color(move || {
-                        if interactive() && focused_idx.get() == Some(idx) {
-                            focus_ring
-                        } else {
-                            transparent
-                        }
-                    })
-                    .on_focus(move |_: &()| {
-                        if interactive() {
-                            focused_idx.set(Some(idx));
-                        }
-                    })
-                    .on_blur(move |_: &()| {
-                        if focused_idx.get() == Some(idx) {
-                            focused_idx.set(None);
-                        }
-                    })
-                    .child(star_glyph),
-            );
+            },
+        )
+        .disabled(move || !interactive())
+        .focusable(interactive)
+        .cursor(move || {
+            if disabled_prop.get() {
+                Cursor::NotAllowed
+            } else if readonly_prop.get() {
+                Cursor::Default
+            } else {
+                Cursor::Pointer
+            }
+        })
+        .accessibility_label(SharedString::from(format!(
+            "{} / {} stars",
+            idx + 1,
+            max_stars
+        )))
+        .on_mouse_enter(move |_: &MouseEvent| {
+            if interactive() {
+                hover_val.set(Some(star_score));
+            }
+        })
+        .on_press(move |_: &()| {
+            if interactive() {
+                internal.set(star_score);
+                cx.emit(RatingEvent::Change(star_score));
+            }
+        })
+        .child(
+            view()
+                .p(px(unit))
+                .py(px(touch_pad_y))
+                .border(px(unit))
+                .border_color(move || {
+                    if interactive()
+                        && focused_idx.get() == Some(idx)
+                        && crate::foundation::focus_ring_allowed()
+                    {
+                        focus_ring
+                    } else {
+                        transparent
+                    }
+                })
+                .child(star_glyph),
+        );
 
         star_row = star_row.child(item);
     }

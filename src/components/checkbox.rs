@@ -125,7 +125,8 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
         }
         b
     };
-    let is_focused = move || !disabled_prop.get() && focused.get();
+    let is_focused =
+        move || !disabled_prop.get() && crate::foundation::is_focus_ring_visible(focused);
 
     let check_fg = t.semantic.primary.fg;
     let disabled_fg = t.semantic.text_disabled;
@@ -149,23 +150,27 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
     .text_size(px(sm_font))
     .font_weight(FontWeight::BOLD);
 
-    let check_box = view()
-        .flex_col()
-        .w(px(box_outer))
-        .h(px(box_outer))
-        .child(ore_bevel_box_reactive(
-            active_bevel,
-            is_focused,
-            t.semantic.border_focus,
-            unit,
-            glyph,
-        ));
+    let check_box =
+        view()
+            .flex_col()
+            .w(px(box_outer))
+            .h(px(box_outer))
+            .child(ore_bevel_box_reactive(
+                active_bevel,
+                is_focused,
+                t.semantic.border_focus,
+                unit,
+                glyph,
+            ));
 
     let text_primary = t.semantic.text_primary;
     let text_muted = t.semantic.text_muted;
     let font_size = t.semantic.font_size_body;
 
-    let mut base = nsh_base::checkbox()
+    let mut base =
+        crate::foundation::bind_component_focus(nsh_base::checkbox(), focused, move || {
+            disabled_prop.get()
+        })
         .checked(is_checked)
         .indeterminate(is_indet)
         .disabled(move || disabled_prop.get())
@@ -207,31 +212,25 @@ pub fn Checkbox(props: CheckboxProps, cx: Scope<CheckboxEvent>) -> impl IntoElem
             .flex_row()
             .items_center()
             .gap(px(t.semantic.space_step * 2.0))
-            .on_focus(move |_: &()| {
-                if !disabled_prop.get() {
-                    focused.set(true);
-                }
-            })
-            .on_blur(move |_: &()| focused.set(false))
             .child(check_box)
-                .children_each(props.children, move |child, _| {
-                    if child.__is_string() {
-                        text("")
-                            .text_color(move || {
-                                if disabled_prop.get() {
-                                    text_muted
-                                } else {
-                                    text_primary
-                                }
-                            })
-                            .text_size(px(font_size))
-                            .child(child)
-                            .into_element()
-                    } else {
-                        child.into_element()
-                    }
-                }),
-        )
+            .children_each(props.children, move |child, _| {
+                if child.__is_string() {
+                    text("")
+                        .text_color(move || {
+                            if disabled_prop.get() {
+                                text_muted
+                            } else {
+                                text_primary
+                            }
+                        })
+                        .text_size(px(font_size))
+                        .child(child)
+                        .into_element()
+                } else {
+                    child.into_element()
+                }
+            }),
+    )
 }
 
 /// Terminal (Cells) representation of [`Checkbox`].

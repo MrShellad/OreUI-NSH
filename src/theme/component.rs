@@ -64,6 +64,12 @@ pub struct SurfaceTokens {
     pub item_press_bevel_tl: Color,
     /// Official Bedrock 1.27 `listItemAction` pressed bevel bottom/right edge (`#222324`).
     pub item_press_bevel_br: Color,
+    /// High-contrast secondary description text on `ListItem` `selected_accent` emerald surface (`>= 6.0:1` contrast).
+    pub item_accent_desc: Color,
+    /// Directional top/left specular bevel on `ListItem` `selected_accent` emerald surface.
+    pub item_accent_bevel_tl: Color,
+    /// Directional bottom/right shadow bevel on `ListItem` `selected_accent` emerald surface.
+    pub item_accent_bevel_br: Color,
     /// Official Bedrock 1.27 `Accordion` header rest fill (`neutral80`: `#313233` in Dark).
     pub accordion_header_bg: Color,
     /// Official Bedrock 1.27 `Accordion` header hover fill (`#48494a` in Dark).
@@ -112,6 +118,40 @@ pub struct SurfaceTokens {
     pub star_empty_highlight: Color,
     /// Official Bedrock 1.27 rating star pixel outline (`#1e1e1f`).
     pub star_outline: Color,
+    /// Official Bedrock 1.27 `SideMenu` (`neutral80`) container fill (`#313233` in Dark).
+    pub side_menu_bg: Color,
+    /// Official Bedrock 1.27 `SideMenu` (`neutral80`) selected/hovered item fill (`#48494a` in Dark).
+    pub side_menu_item_active_bg: Color,
+    /// Official Bedrock 1.27 `SideMenu` (`neutral80`) pressed item fill (`#242425` in Dark).
+    pub side_menu_item_press_bg: Color,
+    /// Official Bedrock 1.27 `SideMenu` (`neutral80`) light bevel edge (`rgba(255,255,255,0.1)`).
+    pub side_menu_bevel_light: Color,
+    /// Official Bedrock 1.27 `SideMenu` (`neutral80`) dark bevel edge (`rgba(0,0,0,0.4)`).
+    pub side_menu_bevel_dark: Color,
+    /// Official Bedrock 1.27 `SideMenu` (`neutral80`) pressed dark bevel edge (`rgba(0,0,0,0.8)`).
+    pub side_menu_bevel_press_dark: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) light surface fill (`#e6e8eb`).
+    pub header_bg: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) hover fill (`#f4f6f9`).
+    pub header_hover_bg: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) pressed fill (`#d0d1d4`).
+    pub header_press_bg: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) 4px bottom 3D shadow lip (`#b1b2b5`).
+    pub header_shadow: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) primary dark text/icon (`#1e1e1f`).
+    pub header_fg: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) primary accent action text (`#1d4d13`, 8.1:1 AAA on `#e6e8eb`).
+    pub header_fg_accent: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) disabled text/icon (`#8c8d90`).
+    pub header_fg_disabled: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) vertical divider dark groove (`rgba(0,0,0,0.2)`).
+    pub header_divider_dark: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) vertical divider specular highlight (`rgba(255,255,255,0.8)`).
+    pub header_divider_light: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) bottom drop-shadow hairline (`rgba(0,0,0,0.3)`).
+    pub header_drop_shadow: Color,
+    /// Official Bedrock 1.27 `NavigationBar` (`neutral20`) focus ring outline (`#000000`).
+    pub header_focus: Color,
 }
 
 /// Form input (`TextField`, `TextArea`, `Select`, `Checkbox`, `Switch`, `Radio`, `Slider`, `ScrollArea`) tokens.
@@ -232,6 +272,30 @@ pub struct OverlayTokens {
     pub bubble_rim: Color,
     /// Official Bedrock 1.27 `bubbleBase` / `bubbleAction` outer border (`#1e1e1f`).
     pub bubble_border: Color,
+    /// Official Bedrock 1.27 Modal header & footer chrome fill (`#48494A` `GRAY_70` in Dark).
+    pub modal_chrome_bg: Color,
+    /// Official Bedrock 1.27 Modal recessed body tray fill (`#313233` `GRAY_80` in Dark).
+    pub modal_body_bg: Color,
+    /// Official Bedrock 1.27 Modal sunken metadata footer strip (`#242425` `GRAY_90` in Dark, e.g. Achievement Gamerscore bar).
+    pub modal_footer_meta_bg: Color,
+    /// Official Bedrock 1.27 Modal outer chrome top/left/right inner pixel bevel highlight.
+    pub modal_bevel_tl: Color,
+    /// Official Bedrock 1.27 Modal outer chrome bottom/right subtle pixel bevel shadow.
+    pub modal_bevel_br: Color,
+    /// Official Bedrock 1.27 Modal header bottom inner highlight right above the dark seam.
+    pub modal_header_bevel_b: Color,
+    /// Official Bedrock 1.27 Modal recessed body inner pixel rim.
+    pub modal_body_bevel: Color,
+    /// Official Bedrock 1.27 Modal crisp `2px` section divider (`#1E1E1F` in Dark Normal).
+    pub modal_divider: Color,
+    /// Official Bedrock 1.27 Modal bottom pixel drop shadow (`rgba(0,0,0,0.3)`).
+    pub modal_drop_shadow: Color,
+    /// Official Bedrock 1.27 Modal close button (`✕`) hovered background (`#58585A` in Dark).
+    pub modal_close_hover_bg: Color,
+    /// Official Bedrock 1.27 Modal close button (`✕`) pressed background (`#313233` in Dark).
+    pub modal_close_press_bg: Color,
+    /// Official Bedrock 1.27 Modal close button (`✕`) pixel glyph foreground.
+    pub modal_close_fg: Color,
 }
 
 /// Aggregated Layer 3 Component Tokens.
@@ -304,6 +368,21 @@ impl ComponentTokens {
                     crate::theme::primitive::BLACK,
                     0.30,
                 ),
+                item_accent_desc: crate::theme::primitive::mix_srgb(
+                    s.primary.fg,
+                    s.primary.bg_hover,
+                    0.14,
+                ),
+                item_accent_bevel_tl: crate::theme::primitive::mix_srgb(
+                    s.primary.bg_hover,
+                    crate::theme::primitive::WHITE,
+                    0.22,
+                ),
+                item_accent_bevel_br: crate::theme::primitive::mix_srgb(
+                    s.primary.bg_hover,
+                    crate::theme::primitive::BLACK,
+                    0.34,
+                ),
                 accordion_header_bg: s.bg_surface_raised,
                 accordion_header_hover_bg: s.bg_surface,
                 accordion_header_press_bg: s.bg_surface_sunken,
@@ -348,6 +427,23 @@ impl ComponentTokens {
                 star_empty: crate::theme::primitive::GRAY_60,
                 star_empty_highlight: crate::theme::primitive::GRAY_50,
                 star_outline: crate::theme::primitive::GRAY_100,
+                side_menu_bg: s.bg_surface_raised,
+                side_menu_item_active_bg: s.bg_surface,
+                side_menu_item_press_bg: s.bg_surface_sunken,
+                side_menu_bevel_light: crate::theme::primitive::WHITE_OPACITY_10,
+                side_menu_bevel_dark: crate::theme::primitive::BLACK_OPACITY_40,
+                side_menu_bevel_press_dark: crate::theme::primitive::BLACK_OPACITY_80,
+                header_bg: crate::theme::primitive::GRAY_20,
+                header_hover_bg: crate::theme::primitive::GRAY_10,
+                header_press_bg: crate::theme::primitive::GRAY_30,
+                header_shadow: crate::theme::primitive::GRAY_40,
+                header_fg: crate::theme::primitive::GRAY_100,
+                header_fg_accent: crate::theme::primitive::GREEN_70,
+                header_fg_disabled: crate::theme::primitive::GRAY_50,
+                header_divider_dark: crate::theme::primitive::BLACK_OPACITY_20,
+                header_divider_light: crate::theme::primitive::WHITE_OPACITY_80,
+                header_drop_shadow: crate::theme::primitive::BLACK_OPACITY_30,
+                header_focus: crate::theme::primitive::BLACK,
             },
             input: InputTokens {
                 bg: s.bg_surface_raised,
@@ -415,6 +511,26 @@ impl ComponentTokens {
                 bubble_bg: crate::theme::primitive::BUBBLE_BG,
                 bubble_rim: crate::theme::primitive::BUBBLE_RIM,
                 bubble_border: crate::theme::primitive::GRAY_100,
+                modal_chrome_bg: s.bg_surface,
+                modal_body_bg: s.bg_surface_raised,
+                modal_footer_meta_bg: s.bg_surface_sunken,
+                modal_bevel_tl: s.bevel_highlight,
+                modal_bevel_br: s.bevel_shadow,
+                modal_header_bevel_b: crate::theme::primitive::mix_srgb(
+                    s.bg_surface,
+                    crate::theme::primitive::WHITE,
+                    0.16,
+                ),
+                modal_body_bevel: crate::theme::primitive::mix_srgb(
+                    s.bg_surface_raised,
+                    crate::theme::primitive::WHITE,
+                    0.10,
+                ),
+                modal_divider: s.border_default,
+                modal_drop_shadow: crate::theme::primitive::BLACK_OPACITY_30,
+                modal_close_hover_bg: s.neutral.bg_hover,
+                modal_close_press_bg: s.neutral.bg_pressed,
+                modal_close_fg: s.text_primary,
             },
         }
     }

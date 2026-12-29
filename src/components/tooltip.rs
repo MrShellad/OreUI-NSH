@@ -49,37 +49,34 @@ pub fn Tooltip(props: TooltipProps) -> impl IntoElement {
     let font_size = t.semantic.font_size_sm;
     let anchor = element_ref();
 
-    view()
-        .element_ref(&anchor)
-        .child(props.children)
-        .child(
-            overlay()
-                .anchor_or_trigger(None::<nsh_core::element::ElementTarget>, &anchor)
-                .placement(move || placement_prop.get())
-                .offset(px(t.semantic.space_step))
-                .pointer_events(PointerEvents::None)
-                .hint(move || Duration::from_millis(delay_prop.get().max(0.0) as u64))
-                .hint_open(move || {
-                    if is_disabled.get() {
-                        Some(false)
-                    } else {
-                        open_prop.get()
-                    }
-                })
-                .child(
-                    view()
-                        .px(px(pad_x))
-                        .py(px(pad_y))
-                        .bg(ot.tooltip_bg)
-                        .border(px(st.border_width))
-                        .border_color(ot.panel_border)
-                        .child(
-                            text(move || content.get())
-                                .text_color(ot.tooltip_fg)
-                                .text_size(px(font_size)),
-                        ),
-                ),
-        )
+    view().element_ref(&anchor).child(props.children).child(
+        overlay()
+            .anchor_or_trigger(None::<nsh_core::element::ElementTarget>, &anchor)
+            .placement(move || placement_prop.get())
+            .offset(px(t.semantic.space_step))
+            .pointer_events(PointerEvents::None)
+            .hint(move || Duration::from_millis(delay_prop.get().max(0.0) as u64))
+            .hint_open(move || {
+                if is_disabled.get() {
+                    Some(false)
+                } else {
+                    open_prop.get()
+                }
+            })
+            .child(
+                view()
+                    .px(px(pad_x))
+                    .py(px(pad_y))
+                    .bg(ot.tooltip_bg)
+                    .border(px(st.border_width))
+                    .border_color(ot.panel_border)
+                    .child(
+                        text(move || content.get())
+                            .text_color(ot.tooltip_fg)
+                            .text_size(px(font_size)),
+                    ),
+            ),
+    )
 }
 
 /// Terminal (Cells) degradation: renders tooltip as a bottom status bar hint.

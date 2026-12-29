@@ -14,8 +14,7 @@ use nsh_core::{Color, element::is_desktop, prelude::*};
 
 use crate::{
     foundation::{
-        BevelState, BevelStyle, BoxBorder, MIN_TOUCH_TARGET_PT,
-        motion::DURATION_PRESS_MS,
+        BevelState, BevelStyle, BoxBorder, MIN_TOUCH_TARGET_PT, motion::DURATION_PRESS_MS,
         ore_bevel_box_reactive, render_box,
     },
     theme::{Direction, OreVariant, theme},
@@ -219,16 +218,12 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
 
     let ci_can_prev = current_index.clone();
     let prev_disabled = move || {
-        disabled_prop.get()
-            || count_prop.get() <= 1
-            || (!loop_prop.get() && ci_can_prev() == 0)
+        disabled_prop.get() || count_prop.get() <= 1 || (!loop_prop.get() && ci_can_prev() == 0)
     };
     let ci_can_next = current_index.clone();
     let next_disabled = move || {
         let total = count_prop.get().max(1);
-        disabled_prop.get()
-            || total <= 1
-            || (!loop_prop.get() && ci_can_next() + 1 >= total)
+        disabled_prop.get() || total <= 1 || (!loop_prop.get() && ci_can_next() + 1 >= total)
     };
 
     let btn_side = if desktop {
@@ -242,81 +237,72 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
     let s_disabled = BevelStyle::for_variant(&t, OreVariant::Neutral, BevelState::Disabled);
     let focus_color = t.semantic.border_focus;
 
-    let make_arrow_btn = |is_next: bool,
-                          is_dis: Box<dyn Fn() -> bool>,
-                          on_act: Box<dyn Fn()>,
-                          a11y: &'static str| {
-        let hovered = signal(false);
-        let pressed = signal(false);
-        let focused = signal(false);
-        let dis_rc = Rc::new(is_dis);
-        let d1 = dis_rc.clone();
-        let d2 = dis_rc.clone();
-        let d3 = dis_rc.clone();
-        let d4 = dis_rc.clone();
-        let d5 = dis_rc.clone();
-        let d6 = dis_rc.clone();
-        let d7 = dis_rc.clone();
-        let bevel = move || {
-            if d1() {
-                s_disabled
-            } else if pressed.get() {
-                s_press
-            } else if hovered.get() {
-                s_hover
-            } else {
-                s_rest
-            }
-        };
-        let point_right = if rtl { !is_next } else { is_next };
-        let fg_rest = s_rest.foreground;
-        let fg_dis = s_disabled.foreground;
-
-        nsh_base::button()
-            .disabled(move || d2())
-            .cursor(move || {
-                if d3() {
-                    Cursor::NotAllowed
+    let make_arrow_btn =
+        |is_next: bool,
+         is_dis: Box<dyn Fn() -> bool>,
+         on_act: Box<dyn Fn()>,
+         a11y: &'static str| {
+            let hovered = signal(false);
+            let pressed = signal(false);
+            let focused = signal(false);
+            let dis_rc = Rc::new(is_dis);
+            let d1 = dis_rc.clone();
+            let d2 = dis_rc.clone();
+            let d3 = dis_rc.clone();
+            let d4 = dis_rc.clone();
+            let d5 = dis_rc.clone();
+            let d6 = dis_rc.clone();
+            let d7 = dis_rc.clone();
+            let bevel = move || {
+                if d1() {
+                    s_disabled
+                } else if pressed.get() {
+                    s_press
+                } else if hovered.get() {
+                    s_hover
                 } else {
-                    Cursor::Pointer
+                    s_rest
                 }
-            })
-            .accessibility_label(SharedString::from(a11y))
-            .on_mouse_enter(move |_: &MouseEvent| {
-                if !d4() {
-                    hovered.set(true);
-                }
-            })
-            .on_mouse_leave(move |_: &MouseEvent| {
-                hovered.set(false);
-                pressed.set(false);
-            })
-            .on_press_down(move |_: &()| {
-                if !d5() {
-                    pressed.set(true);
-                }
-            })
-            .on_press_up(move |_: &()| pressed.set(false))
-            .on_press(move |_: &()| {
-                pressed.set(false);
-                if !d6() {
-                    on_act();
-                }
-            })
-            .child(
-                view()
-                    .w(px(btn_side))
-                    .h(px(btn_side))
-                    .flex_col()
-                    .on_focus(move |_: &()| {
-                        if !d7() {
-                            focused.set(true);
-                        }
-                    })
-                    .on_blur(move |_: &()| focused.set(false))
-                    .child(ore_bevel_box_reactive(
+            };
+            let point_right = if rtl { !is_next } else { is_next };
+            let fg_rest = s_rest.foreground;
+            let fg_dis = s_disabled.foreground;
+
+            crate::foundation::bind_component_focus(nsh_base::button(), focused, move || d7())
+                .disabled(move || d2())
+                .cursor(move || {
+                    if d3() {
+                        Cursor::NotAllowed
+                    } else {
+                        Cursor::Pointer
+                    }
+                })
+                .accessibility_label(SharedString::from(a11y))
+                .on_mouse_enter(move |_: &MouseEvent| {
+                    if !d4() {
+                        hovered.set(true);
+                    }
+                })
+                .on_mouse_leave(move |_: &MouseEvent| {
+                    hovered.set(false);
+                    pressed.set(false);
+                })
+                .on_press_down(move |_: &()| {
+                    if !d5() {
+                        pressed.set(true);
+                    }
+                })
+                .on_press_up(move |_: &()| pressed.set(false))
+                .on_press(move |_: &()| {
+                    pressed.set(false);
+                    if !d6() {
+                        on_act();
+                    }
+                })
+                .child(view().w(px(btn_side)).h(px(btn_side)).flex_col().child(
+                    ore_bevel_box_reactive(
                         bevel,
-                        move || focused.get(),
+                        move || crate::foundation::is_focus_ring_visible(focused),
                         focus_color,
                         unit,
                         pixel_arrow(
@@ -324,9 +310,9 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                             move || if dis_rc() { fg_dis } else { fg_rest },
                             unit,
                         ),
-                    )),
-            )
-    };
+                    ),
+                ))
+        };
 
     let prev_btn = make_arrow_btn(
         false,
@@ -431,7 +417,13 @@ pub fn Carousel(props: CarouselProps, cx: Scope<CarouselEvent>) -> impl IntoElem
                 .child(
                     view()
                         .h(px(unit * 4.0))
-                        .w(move || px(if ci_dot_w() == idx { unit * 12.0 } else { unit * 4.0 }))
+                        .w(move || {
+                            px(if ci_dot_w() == idx {
+                                unit * 12.0
+                            } else {
+                                unit * 4.0
+                            })
+                        })
                         .bg(move || {
                             if ci_dot() == idx {
                                 active_dot_bg
@@ -611,7 +603,9 @@ pub fn CarouselSlide(props: CarouselSlideProps) -> impl IntoElement {
                                     .border_color(border_col)
                                     .child(
                                         text(move || badge_prop.get().unwrap_or_default())
-                                            .text_color(move || tone_prop.get().ramp(&tb_fg.semantic).fg)
+                                            .text_color(move || {
+                                                tone_prop.get().ramp(&tb_fg.semantic).fg
+                                            })
                                             .text_size(px(sm_font))
                                             .line_height(px(16.0 * scale))
                                             .font_weight(FontWeight::BOLD),
@@ -676,5 +670,10 @@ pub fn terminal_carousel_snapshot(titles: &[&str], active: usize, width: usize) 
         .join(" ");
     let line = format!("<  {current}  >");
     let footer = format!("({}/{})  {dots}", idx + 1, total);
-    render_box(Some("Carousel"), &[line.as_str(), footer.as_str()], BoxBorder::Single, width)
+    render_box(
+        Some("Carousel"),
+        &[line.as_str(), footer.as_str()],
+        BoxBorder::Single,
+        width,
+    )
 }

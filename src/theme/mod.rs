@@ -38,8 +38,7 @@ impl OreTheme {
         font_body_override: Option<&str>,
         font_display_override: Option<&str>,
     ) -> Self {
-        let semantic =
-            SemanticTokens::resolve(signals, font_body_override, font_display_override);
+        let semantic = SemanticTokens::resolve(signals, font_body_override, font_display_override);
         let component = ComponentTokens::from_semantic(&semantic);
         Self {
             signals,

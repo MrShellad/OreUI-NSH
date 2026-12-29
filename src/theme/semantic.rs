@@ -371,7 +371,7 @@ impl SemanticTokens {
             bg_surface_raised,
             bg_surface_sunken,
             bg_surface_deep,
-            bg_overlay: p::with_alpha(p::BLACK, 0.65),
+            bg_overlay: p::with_alpha(p::BLACK, 0.70),
 
             text_primary,
             text_secondary,

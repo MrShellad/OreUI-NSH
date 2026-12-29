@@ -39,15 +39,13 @@ pub use crate::{
             DetailedCard, DetailedCardElement, DetailedCardEvent, DetailedCardProps, detailed_card,
         },
         dialog::{
-            Dialog, DialogElement, DialogEvent, DialogFooterLayout, DialogProps, DialogState,
-            dialog,
+            Dialog, DialogElement, DialogEvent, DialogFooterLayout, DialogHeaderAlign, DialogProps,
+            DialogRole, DialogSize, DialogState, dialog,
         },
         divider::{Divider, DividerElement, DividerOrientation, DividerProps, divider},
         drawer::{Drawer, DrawerElement, DrawerEvent, DrawerProps, DrawerSide, drawer},
         empty_state::{EmptyState, EmptyStateElement, EmptyStateProps, empty_state},
-        filter_bar::{
-            FilterBar, FilterBarElement, FilterBarEvent, FilterBarProps, filter_bar,
-        },
+        filter_bar::{FilterBar, FilterBarElement, FilterBarEvent, FilterBarProps, filter_bar},
         icon_button::{
             IconButton, IconButtonElement, IconButtonEvent, IconButtonProps, icon_button,
         },
@@ -63,14 +61,25 @@ pub use crate::{
         navigation::{
             Navigation, NavigationElement, NavigationPlacement, NavigationProps, navigation,
         },
-        progress_bar::{ProgressBar, ProgressBarElement, ProgressBarProps, progress_bar},
+        progress_bar::{
+            ProgressBar, ProgressBarElement, ProgressBarProps, ProgressBarTone, progress_bar,
+        },
         progress_ring::{ProgressRing, ProgressRingElement, ProgressRingProps, progress_ring},
         radio_group::{
             Radio, RadioElement, RadioEvent, RadioGroup, RadioGroupElement, RadioGroupEvent,
             RadioGroupProps, RadioGroupState, RadioProps, radio, radio_group,
         },
+        range_slider::{
+            RangeSlider, RangeSliderElement, RangeSliderEvent, RangeSliderProps, RangeSliderState,
+            RangeThumb, range_slider,
+        },
         rating::{Rating, RatingElement, RatingEvent, RatingProps, RatingState, rating},
-        scroll_area::{ScrollArea, ScrollAreaElement, ScrollAreaProps, scroll_area},
+        screen_header::{
+            ScreenHeader, ScreenHeaderElement, ScreenHeaderEvent, ScreenHeaderProps, screen_header,
+        },
+        scroll_area::{
+            ScrollArea, ScrollAreaElement, ScrollAreaEvent, ScrollAreaProps, scroll_area,
+        },
         segmented_control::{
             SegmentedControl, SegmentedControlElement, SegmentedControlEvent, SegmentedControlItem,
             SegmentedControlItemElement, SegmentedControlItemEvent, SegmentedControlItemProps,
@@ -78,6 +87,10 @@ pub use crate::{
             segmented_control_item,
         },
         select::{Select, SelectElement, SelectEvent, SelectProps, SelectState, select},
+        side_menu::{
+            SideMenu, SideMenuElement, SideMenuItem, SideMenuItemElement, SideMenuItemEvent,
+            SideMenuItemProps, SideMenuProps, side_menu, side_menu_item,
+        },
         skeleton::{Skeleton, SkeletonElement, SkeletonProps, SkeletonVariant, skeleton},
         slider::{Slider, SliderElement, SliderEvent, SliderProps, SliderState, slider},
         spinner::{Spinner, SpinnerElement, SpinnerProps, spinner},
@@ -90,8 +103,8 @@ pub use crate::{
             table_header, table_row,
         },
         tabs::{
-            Tab, TabElement, TabEvent, TabProps, Tabs, TabsElement, TabsEvent, TabsProps,
-            TabsState, tab, tabs,
+            Tab, TabElement, TabEvent, TabProps, Tabs, TabsElement, TabsEvent, TabsOrientation,
+            TabsProps, TabsState, tab, tabs,
         },
         tag::{Tag, TagElement, TagProps, TagTone, tag},
         text_area::{TextArea, TextAreaElement, TextAreaEvent, TextAreaProps, text_area},
@@ -100,6 +113,7 @@ pub use crate::{
             TextFieldWithButton, TextFieldWithButtonElement, TextFieldWithButtonEvent,
             TextFieldWithButtonProps, text_field_with_button,
         },
+        theme_provider::{ThemeProvider, ThemeProviderElement, ThemeProviderProps, theme_provider},
         toast::{Toast, ToastElement, ToastEvent, ToastProps, ToastTone, toast},
         toggle_group::{
             ToggleGroup, ToggleGroupElement, ToggleGroupEvent, ToggleGroupProps, ToggleGroupState,
@@ -108,7 +122,10 @@ pub use crate::{
         },
         tooltip::{Tooltip, TooltipElement, TooltipProps, tooltip},
     },
-    foundation::{BevelState, BevelStyle, BoxBorder, ColorCapability, Size, TerminalColor},
+    foundation::{
+        BevelState, BevelStyle, BoxBorder, ColorCapability, OreFocus, Size, TerminalColor,
+        set_external_focus_visible,
+    },
     theme::{
         ColorScheme, Contrast, Direction, HostSignals, OreTheme, OreVariant, default_theme_json,
         high_contrast_theme_json, provide_theme, theme,
@@ -157,11 +174,15 @@ fn native(registry: &mut Registry) {
         .register::<ProgressRing>()
         .register::<Radio>()
         .register::<RadioGroup>()
+        .register::<RangeSlider>()
         .register::<Rating>()
+        .register::<ScreenHeader>()
         .register::<ScrollArea>()
         .register::<SegmentedControl>()
         .register::<SegmentedControlItem>()
         .register::<Select>()
+        .register::<SideMenu>()
+        .register::<SideMenuItem>()
         .register::<Skeleton>()
         .register::<Slider>()
         .register::<Spinner>()
@@ -178,8 +199,10 @@ fn native(registry: &mut Registry) {
         .register::<TextArea>()
         .register::<TextField>()
         .register::<TextFieldWithButton>()
+        .register::<ThemeProvider>()
         .register::<Toast>()
         .register::<ToggleGroup>()
         .register::<ToggleItem>()
-        .register::<Tooltip>();
+        .register::<Tooltip>()
+        .module::<OreFocus>();
 }

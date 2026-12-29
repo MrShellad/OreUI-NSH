@@ -891,6 +891,8 @@ export interface SegmentedControlProps extends Omit<ComponentHostProps, "accessi
   maxWidth?: number | null;
   /** Disables all segments. */
   isDisabled?: boolean;
+  /** When `true`, the whole `SegmentedControl` bar acts as a single native focus stop with a `2px` `#FFFFFF` OreUI focus ring (for vertical-list / trigger-driven console navigation) while individual segments stay mouse/touch clickable without stealing Left/Right focus. */
+  groupFocus?: boolean;
   /** Accessible group label for screen readers. */
   accessibilityLabel?: string | null;
   /** `SegmentedControlItem` children. */

@@ -26,6 +26,7 @@ struct SegmentedControlContext {
     active_value: Rc<dyn Fn() -> SharedString>,
     size: Rc<dyn Fn() -> Size>,
     is_disabled: Rc<dyn Fn() -> bool>,
+    group_focus: bool,
     on_select: Rc<dyn Fn(SharedString)>,
 }
 
@@ -85,6 +86,11 @@ pub struct SegmentedControlProps {
     /// Disables all segments.
     #[prop(default)]
     pub is_disabled: Prop<bool>,
+    /// When `true`, the whole [`SegmentedControl`] bar acts as a single native focus stop with a
+    /// `2px` `#FFFFFF` OreUI focus ring (for vertical-list / trigger-driven console navigation)
+    /// while individual segments stay mouse/touch clickable without stealing Left/Right focus.
+    #[prop(default)]
+    pub group_focus: Prop<bool>,
     /// Accessible group label for screen readers.
     pub accessibility_label: Prop<Option<SharedString>>,
     /// [`SegmentedControlItem`] children.
@@ -116,11 +122,14 @@ pub fn SegmentedControl(
     let max_w_prop = props.max_width;
     let scale = t.semantic.ui_scale;
     let unit = t.semantic.unit;
+    let group_focus = props.group_focus.get();
+    let group_focused = signal(false);
 
     provide_context(SegmentedControlContext {
         active_value: Rc::new(move || value_prop.get().unwrap_or_else(|| internal.get())),
         size: Rc::new(move || size_prop.get()),
         is_disabled: Rc::new(move || disabled_prop.get()),
+        group_focus,
         on_select: Rc::new(move |next: SharedString| {
             internal.set(next.clone());
             cx.emit(SegmentedControlEvent::Change(next));
@@ -131,18 +140,61 @@ pub fn SegmentedControl(
     let secondary_fg = t.semantic.text_secondary;
     let body_size = t.semantic.font_size_body;
     let sm_size = t.semantic.font_size_sm;
+    let focus_color = t.semantic.border_focus;
+    let transparent = crate::theme::primitive::TRANSPARENT;
+    let reduced = t.signals.reduced_motion;
 
-    let mut bar = nsh_base::tabs()
-        .orientation(Axis::Horizontal)
-        .flex_row()
-        .items_end()
-        .w_full()
-        .pl(px(unit));
-    if let Some(lbl) = props.accessibility_label.get() {
-        bar = bar.accessibility_label(lbl);
-    }
+    let bar_element: AnyElement = if group_focus {
+        let mut bar = view().flex_row().items_end().w_full().pl(px(unit));
+        if let Some(lbl) = props.accessibility_label.get() {
+            bar = bar.label(lbl);
+        }
+        view()
+            .w_full()
+            .border(px(unit))
+            .border_color(move || {
+                if !disabled_prop.get() && crate::foundation::is_focus_ring_visible(group_focused) {
+                    focus_color
+                } else {
+                    transparent
+                }
+            })
+            .transition_colors()
+            .duration(if reduced { 0.0 } else { DURATION_FOCUS_MS })
+            .ease_out()
+            .child(bar.child(props.children))
+            .into_element()
+    } else {
+        let mut bar = nsh_base::tabs()
+            .orientation(Axis::Horizontal)
+            .flex_row()
+            .items_end()
+            .w_full()
+            .pl(px(unit));
+        if let Some(lbl) = props.accessibility_label.get() {
+            bar = bar.accessibility_label(lbl);
+        }
+        bar.child(props.children).into_element()
+    };
 
-    view()
+    let root = if group_focus {
+        let handle = element_ref();
+        handle.on_focus_in(move || {
+            if !disabled_prop.get() && crate::foundation::focus_ring_allowed() {
+                group_focused.set(true);
+            }
+        });
+        handle.on_focus_out(move || {
+            group_focused.set(false);
+        });
+        view()
+            .element_ref(&handle)
+            .focusable(move || !disabled_prop.get())
+    } else {
+        view()
+    };
+
+    root
         .flex_col()
         .w_full()
         .style_with(move |s| {
@@ -172,7 +224,7 @@ pub fn SegmentedControl(
                     .line_height(px(20.0 * scale))
             },
         ))
-        .child(bar.child(props.children))
+        .child(bar_element)
         .child(when(
             move || active_desc_prop.get().is_some(),
             move || {
@@ -492,6 +544,71 @@ pub fn SegmentedControlItem(
     let s_press = is_selected;
     let d_foc = is_disabled;
 
+    let group_focus_mode = seg_ctx.as_ref().is_some_and(|c| c.group_focus);
+    let content = view()
+        .flex_col()
+        .w_full()
+        .min_h(move || {
+            // Option B visible box heights (`Sm = 44pt`, `Md = 52pt`, `Lg = 60pt` official Bedrock 6.0rem).
+            let base = match sz_minh() {
+                Size::Sm => 44.0 * scale,
+                Size::Md => 52.0 * scale,
+                Size::Lg => 60.0 * scale,
+            };
+            px(if desktop {
+                base
+            } else {
+                base.max(crate::foundation::MIN_TOUCH_TARGET_PT)
+            })
+        })
+        .child(depressed);
+
+    if group_focus_mode {
+        let d_up = d_press;
+        let s_up = s_down;
+        return view()
+            .focusable(false)
+            .accessible(true)
+            .role(AccessibilityRole::Tab)
+            .flex_1()
+            .ml(px(-unit))
+            .cursor(move || {
+                if d_cur() {
+                    Cursor::NotAllowed
+                } else {
+                    Cursor::Pointer
+                }
+            })
+            .z_index(move || if s_z() { 0 } else { 1 })
+            .disabled(move || d_prop())
+            .on_mouse_enter(move |_: &MouseEvent| {
+                if !d_enter() {
+                    hovered.set(true);
+                }
+            })
+            .on_mouse_leave(move |_: &MouseEvent| {
+                hovered.set(false);
+                pressed.set(false);
+            })
+            .on_mouse_move(move |e: &MouseEvent| {
+                pressed.set(!d_down() && e.pressed_button == Some(MouseButton::Left));
+            })
+            .on_mouse_up(move |e: &MouseEvent| {
+                pressed.set(false);
+                if e.button == Some(MouseButton::Left) && !d_up() && !s_up() {
+                    activate(&ctx_down);
+                }
+            })
+            .on_press(move |_: &()| {
+                pressed.set(false);
+                if !s_press() {
+                    activate_press(&seg_ctx);
+                }
+            })
+            .child(content)
+            .into_element();
+    }
+
     crate::foundation::bind_component_focus(nsh_base::tab(), focused, move || d_foc())
         .flex_1()
         .ml(px(-unit))
@@ -537,25 +654,8 @@ pub fn SegmentedControlItem(
                 activate_press(&seg_ctx);
             }
         })
-        .child(
-            view()
-                .flex_col()
-                .w_full()
-                .min_h(move || {
-                    // Option B visible box heights (`Sm = 44pt`, `Md = 52pt`, `Lg = 60pt` official Bedrock 6.0rem).
-                    let base = match sz_minh() {
-                        Size::Sm => 44.0 * scale,
-                        Size::Md => 52.0 * scale,
-                        Size::Lg => 60.0 * scale,
-                    };
-                    px(if desktop {
-                        base
-                    } else {
-                        base.max(crate::foundation::MIN_TOUCH_TARGET_PT)
-                    })
-                })
-                .child(depressed),
-        )
+        .child(content)
+        .into_element()
 }
 
 /// Terminal (Cells) representation of [`SegmentedControl`].

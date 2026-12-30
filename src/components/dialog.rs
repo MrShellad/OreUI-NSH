@@ -551,10 +551,18 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                             .items_center()
                             .justify_center()
                             .w_full()
-                            .min_h(px(56.0 * scale))
                             .px(px(side_pad))
-                            .py(px(space_step * 3.5))
                             .gap(px(space_step * 2.5))
+                            .style_with(move |s| {
+                                let compact = !desktop && window().height.0 < 540.0;
+                                let min_h = if compact { 44.0 } else { 56.0 } * scale;
+                                let py_pad = if compact {
+                                    space_step * 1.5
+                                } else {
+                                    space_step * 3.5
+                                };
+                                s.min_h(px(min_h)).py(px(py_pad))
+                            })
                             .child(when(
                                 move || leading_prop.get().is_some(),
                                 move || leading_prop.get().map(Slot::element),
@@ -589,10 +597,18 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                         .items_center()
                         .justify_between()
                         .w_full()
-                        .min_h(px(52.0 * scale))
                         .px(px(space_step * 4.0))
-                        .py(px(space_step * 3.0))
                         .gap(px(space_step * 3.0))
+                        .style_with(move |s| {
+                            let compact = !desktop && window().height.0 < 540.0;
+                            let min_h = if compact { 44.0 } else { 52.0 } * scale;
+                            let py_pad = if compact {
+                                space_step * 1.5
+                            } else {
+                                space_step * 3.0
+                            };
+                            s.min_h(px(min_h)).py(px(py_pad))
+                        })
                         .child(
                             view()
                                 .flex_1()
@@ -655,12 +671,12 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                             space_step * 5.0
                         };
                         let py_pad = if compact {
-                            space_step * 3.5
+                            space_step * 2.5
                         } else {
                             space_step * 6.0
                         };
                         let gap_v = if compact {
-                            space_step * 2.5
+                            space_step * 2.0
                         } else {
                             space_step * 3.5
                         };
@@ -757,7 +773,7 @@ pub fn Dialog(props: DialogProps, cx: Scope<DialogEvent>) -> impl IntoElement {
                             .style_with(move |s| {
                                 let compact = !desktop && window().height.0 < 540.0;
                                 let py_pad = if compact {
-                                    space_step * 2.5
+                                    space_step * 2.0
                                 } else {
                                     space_step * 4.0
                                 };

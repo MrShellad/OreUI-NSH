@@ -216,8 +216,23 @@ pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
                         .items_center()
                         .justify_between()
                         .gap(px(space_step * 3.0))
-                        .px(px(space_step * 4.0))
-                        .py(px(space_step * 3.0))
+                        .style_with(move |s| {
+                            if side == DrawerSide::Bottom {
+                                let safe = safe_area();
+                                let left_pad = if desktop { 0.0 } else { safe.left.0 };
+                                let right_pad = if desktop { 0.0 } else { safe.right.0 };
+                                let py_pad = if desktop {
+                                    space_step * 2.5
+                                } else {
+                                    space_step * 2.0
+                                };
+                                s.pl(px(space_step * 4.0 + left_pad))
+                                    .pr(px(space_step * 4.0 + right_pad))
+                                    .py(px(py_pad))
+                            } else {
+                                s.px(px(space_step * 4.0)).py(px(space_step * 3.0))
+                            }
+                        })
                         .bg(st.bg_raised)
                         .border_b(px(st.border_width))
                         .border_color(st.border)
@@ -271,8 +286,26 @@ pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
                 .flex_1()
                 .flex_col()
                 .w_full()
-                .p(px(if flush { 0.0 } else { space_step * 4.0 }))
-                .gap(px(if flush { 0.0 } else { space_step * 3.0 }))
+                .style_with(move |s| {
+                    if flush {
+                        s.p(px(0.0)).gap(px(0.0))
+                    } else if side == DrawerSide::Bottom && !desktop {
+                        let safe = safe_area();
+                        let kb = keyboard_height().0.max(0.0);
+                        let bottom_pad = if footer_prop.get().is_some() {
+                            space_step * 4.0
+                        } else {
+                            space_step * 4.0 + kb.max(safe.bottom.0.max(22.0))
+                        };
+                        s.pt(px(space_step * 4.0))
+                            .pb(px(bottom_pad))
+                            .pl(px(space_step * 4.0 + safe.left.0))
+                            .pr(px(space_step * 4.0 + safe.right.0))
+                            .gap(px(space_step * 3.0))
+                    } else {
+                        s.p(px(space_step * 4.0)).gap(px(space_step * 3.0))
+                    }
+                })
                 .child(body_children);
             if side != DrawerSide::Bottom {
                 body = body.min_h(px(0.0));
@@ -285,8 +318,30 @@ pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
                         .flex_row()
                         .items_center()
                         .justify_end()
-                        .px(px(space_step * 4.0))
-                        .py(px(space_step * 3.0))
+                        .style_with(move |s| {
+                            if side == DrawerSide::Bottom {
+                                let safe = safe_area();
+                                let kb = keyboard_height().0.max(0.0);
+                                let left_pad = if desktop { 0.0 } else { safe.left.0 };
+                                let right_pad = if desktop { 0.0 } else { safe.right.0 };
+                                let pt_pad = if desktop {
+                                    space_step * 2.0
+                                } else {
+                                    space_step * 1.5
+                                };
+                                let pb_pad = if desktop {
+                                    space_step * 2.0
+                                } else {
+                                    kb.max(safe.bottom.0.max(22.0)) + space_step * 1.5
+                                };
+                                s.pl(px(space_step * 4.0 + left_pad))
+                                    .pr(px(space_step * 4.0 + right_pad))
+                                    .pt(px(pt_pad))
+                                    .pb(px(pb_pad))
+                            } else {
+                                s.px(px(space_step * 4.0)).py(px(space_step * 3.0))
+                            }
+                        })
                         .bg(st.bg_raised)
                         .border_t(px(st.border_width))
                         .border_color(st.border)
@@ -385,21 +440,12 @@ pub fn Drawer(props: DrawerProps, cx: Scope<DrawerEvent>) -> impl IntoElement {
                     .w_full()
                     .style_with(move |s| {
                         let safe = safe_area();
-                        let kb = keyboard_height().0.max(0.0);
-                        let left_pad = if desktop { 0.0 } else { safe.left.0 };
-                        let right_pad = if desktop { 0.0 } else { safe.right.0 };
-                        let bottom_pad = if desktop {
-                            0.0
-                        } else {
-                            kb.max(safe.bottom.0.max(22.0))
-                        };
                         let avail_h = (window().height.0 - safe.top.0.max(8.0)).max(200.0);
-                        let s = if desktop {
+                        if desktop {
                             s.max_h(relative(0.85))
                         } else {
                             s.max_h(px((avail_h * 0.92).max(200.0)))
-                        };
-                        s.pl(px(left_pad)).pr(px(right_pad)).pb(px(bottom_pad))
+                        }
                     })
                     .border_t(px(st.border_width))
                     .bind_translate_y(&slide_offset),

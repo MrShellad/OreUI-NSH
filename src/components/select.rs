@@ -234,8 +234,14 @@ pub fn Select(props: SelectProps, cx: Scope<SelectEvent>) -> impl IntoElement {
         Size::Lg => body_font,
     };
 
-    let exact_row_height =
-        move || (trigger_min_height(size_prop.get()) - unit * 4.0).max(unit * 18.0);
+    // Match the closed trigger's inner face height (`outer_height - 2u focus ring - 4u border/lip = outer - 6u`).
+    let exact_row_height = move || {
+        let outer_h = trigger_size
+            .get()
+            .map(|s| s.height.0)
+            .unwrap_or_else(|| trigger_min_height(size_prop.get()));
+        (outer_h - unit * 6.0).max(unit * 16.0)
+    };
 
     provide_context(MenuListContext {
         selected_value: Rc::new(current_val),

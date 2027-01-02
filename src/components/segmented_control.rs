@@ -194,8 +194,7 @@ pub fn SegmentedControl(
         view()
     };
 
-    root
-        .flex_col()
+    root.flex_col()
         .w_full()
         .style_with(move |s| {
             if let Some(mw) = max_w_prop.get() {
@@ -341,10 +340,11 @@ pub fn SegmentedControlItem(
     let sz_lh = resolved_size.clone();
     let sz_minh = resolved_size;
     let ab_lbl = active_bevel.clone();
+    let group_focus_mode = seg_ctx.as_ref().is_some_and(|c| c.group_focus);
     // Option B Bedrock 1.27 segmented calibration (~1x font-height vertical padding on each side):
-    // - `Sm`: `44pt` visible, `14pt` font
-    // - `Md` (default): `52pt` visible (`48pt` depressed), `14pt` font (`~13pt` pure top/bottom padding)
-    // - `Lg`: `60pt` visible (official Bedrock `6.0rem`), `16pt` font
+    // - `Sm`: `44pt` outer (in `group_focus` mode, `40pt` inner + `4pt` outer focus ring, flush with `Button`/`Select` `Sm`)
+    // - `Md` (default): `52pt` outer (`48pt` depressed), `14pt` font
+    // - `Lg`: `60pt` outer (official Bedrock `6.0rem`), `16pt` font
     let label = view()
         .flex_row()
         .items_center()
@@ -353,8 +353,11 @@ pub fn SegmentedControlItem(
         .px(move || px(sz_px().padding_x(space_step)))
         .py(move || {
             let py = match sz_py() {
+                Size::Sm if group_focus_mode => space_step * 1.25,
                 Size::Sm => space_step * 1.75,
+                Size::Md if group_focus_mode => space_step * 2.25,
                 Size::Md => space_step * 2.75,
+                Size::Lg if group_focus_mode => space_step * 3.0,
                 Size::Lg => space_step * 3.5,
             };
             px(py)
@@ -544,22 +547,29 @@ pub fn SegmentedControlItem(
     let s_press = is_selected;
     let d_foc = is_disabled;
 
-    let group_focus_mode = seg_ctx.as_ref().is_some_and(|c| c.group_focus);
     let content = view()
         .flex_col()
         .w_full()
         .min_h(move || {
             // Option B visible box heights (`Sm = 44pt`, `Md = 52pt`, `Lg = 60pt` official Bedrock 6.0rem).
+            // In `group_focus` mode the outer `SegmentedControl` wrapper owns the `2u` (`4pt`)
+            // focus ring border, so subtract `2u` here to stay flush with sibling `Button`/`Select`.
             let base = match sz_minh() {
                 Size::Sm => 44.0 * scale,
                 Size::Md => 52.0 * scale,
                 Size::Lg => 60.0 * scale,
             };
-            px(if desktop {
+            let outer = if desktop {
                 base
             } else {
                 base.max(crate::foundation::MIN_TOUCH_TARGET_PT)
-            })
+            };
+            let inner = if group_focus_mode {
+                (outer - unit * 2.0).max(unit * 16.0)
+            } else {
+                outer
+            };
+            px(inner)
         })
         .child(depressed);
 
